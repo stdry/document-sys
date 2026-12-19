@@ -13,12 +13,7 @@ return new class extends Migration
     {
         Schema::create('folders', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->foreignUuid('parent_id')
-                ->nullable()
-                ->references('id')
-                ->on('folders')
-                ->cascadeOnUpdate()
-                ->nullOnDelete();
+            $table->uuid('parent_id')->nullable();
             $table->text('parents')->nullable();
             $table->string('name')->nullable();
             $table->integer('status')->nullable();
@@ -41,6 +36,14 @@ return new class extends Migration
                 ->nullOnDelete();
             $table->timestamps();
             $table->softDeletes();
+        });
+
+        Schema::table('folders', function (Blueprint $table) {
+            $table->foreign('parent_id')
+                ->references('id')
+                ->on('folders')
+                ->cascadeOnUpdate()
+                ->nullOnDelete();
         });
     }
 

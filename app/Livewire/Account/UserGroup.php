@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Request;
 use Jantinnerezo\LivewireAlert\LivewireAlert;
 use Livewire\Component;
+use Illuminate\Support\Facades\Auth;
 
 class UserGroup extends Component
 {
@@ -27,6 +28,7 @@ class UserGroup extends Component
 
     public function mount()
     {
+        abort_unless(Auth::user() && Auth::user()->can('groups.manage'), 403);
         $this->curent_link = Request::url();
 
         $this->groups = ModelsUserGroup::get();

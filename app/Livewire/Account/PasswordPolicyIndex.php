@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Request;
 use Jantinnerezo\LivewireAlert\LivewireAlert;
 use Livewire\Component;
+use Illuminate\Support\Facades\Auth;
 
 class PasswordPolicyIndex extends Component
 {
@@ -16,6 +17,7 @@ class PasswordPolicyIndex extends Component
     public $curent_link;
     public function mount()
     {
+        abort_unless(Auth::user() && Auth::user()->can('settings.manage'), 403);
         $this->curent_link = Request::url();
 
         $settings = GlobalSetting::all();

@@ -37,7 +37,7 @@ class ApprovalFile extends Mailable
     public function content(): Content
     {
         return new Content(
-            view: 'email.appoval_file',
+            view: 'email.approval_file',
             with: [
                 'data' => $this->data
             ],

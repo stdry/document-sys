@@ -2,33 +2,31 @@
 
 namespace App\Livewire\Folder;
 
-use App\Http\Controllers\FileController;
-use App\Mail\StartAutomatedApproval;
 use App\Models\File;
 use App\Models\Folder;
 use App\Models\UserGroup;
+use App\Services\AuditService;
+use App\Services\DocumentStorageService;
+use App\Services\PermissionService;
 use Carbon\Carbon;
-use ConvertApi\ConvertApi;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Request;
-use Illuminate\Support\Facades\Session;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Jantinnerezo\LivewireAlert\LivewireAlert;
-use Livewire\Component;
 use Livewire\Attributes\Url;
-use Livewire\Attributes\Validate;
+use Livewire\Component;
 use Livewire\WithFileUploads;
-use Illuminate\Support\Str;
 use ZipArchive;
 
 class Index extends Component
 {
     use WithFileUploads, LivewireAlert;
-    #[Url]
 
+    #[Url]
     public $uuid;
+
     public $query;
     public $countSize, $countData, $limit, $latestUpdate, $obj;
     public $itemSelected = [], $countSelected, $sortSelected, $selected_folder_id, $selected_file_id;
@@ -36,6 +34,17 @@ class Index extends Component
     public $folders = [], $folder, $ancestors;
     public $files = [], $delete_id;
     public $open_form_upload, $upload_files = [], $uploaded_files = [];
+
+    // F3 UX state: view mode, sorting, pagination, rename/move modals
+    public string $viewMode = 'list';
+    public string $sortBy = 'created_at';
+    public string $sortDir = 'asc';
+    public int $perPage = 25;
+    public ?string $renameTargetId = null;
+    public string $renameTargetType = 'file';
+    public string $renameValue = '';
+    public ?string $moveTargetFolderId = null;
+    public $availableFolders = [];
 
     public $user_groups, $approval_group, $resolution_status, $approval_resolution, $approval_invited_emails;
     public $retention_status = 'Active', $retention_date_end, $retention_action = 'Move to Recycle Bin';
@@ -46,24 +55,63 @@ class Index extends Component
 
     public function mount()
     {
-        $this->curent_link = Request::url() . '?uuid=' . request()->uuid;
+        abort_unless(Auth::check() && Auth::user()->can('files.view'), 403);
+        $this->curent_link = Request::url() . ($this->uuid ? '?uuid=' . $this->uuid : '');
 
-        $folders = Folder::where('parent_id', $this->uuid);
-        $this->folders = $folders->orderBy('created_at')->get();
-        $last = $folders->latest()->first();
-        $this->latestUpdate = 'Update on ' . Carbon::parse($last->updated_at ?? null)->format('F d, Y . H:i A');
-
-        $this->folder = Folder::find($this->uuid);
-        $this->ancestors = $this->folder->joinAncestors()->reverse();
-
-        $files = File::with('attachment')->where('folder_id', $this->uuid);
-        $this->files = $files->with('attachment')->orderBy('created_at')->get();
+        if ($this->uuid) {
+            $this->folder = Folder::findOrFail($this->uuid);
+            abort_unless(Gate::allows('view', $this->folder), 403);
+            $this->ancestors = $this->folder->joinAncestors()->reverse();
+        } else {
+            $this->folder = null;
+            $this->ancestors = collect();
+        }
 
         $this->user_groups = UserGroup::get();
+        $this->availableFolders = app(PermissionService::class)
+            ->filterVisibleFolders(Folder::orderBy('name'), Auth::user())
+            ->get();
+
+        $this->loadItems();
+    }
+
+    public function loadItems(): void
+    {
+        $permissions = app(PermissionService::class);
+        $user = Auth::user();
+
+        $allowedSorts = ['name', 'created_at', 'updated_at'];
+        $sortCol = in_array($this->sortBy, $allowedSorts, true) ? $this->sortBy : 'created_at';
+        $sortDir = $this->sortDir === 'desc' ? 'desc' : 'asc';
+
+        $foldersQuery = Folder::where('parent_id', $this->uuid)->orderBy($sortCol, $sortDir);
+        $this->folders = $permissions->filterVisibleFolders($foldersQuery, $user)->get();
+
+        $last = $this->folders->sortByDesc('updated_at')->first();
+        $this->latestUpdate = 'Update on ' . Carbon::parse($last->updated_at ?? null)->format('F d, Y . H:i A');
+
+        $filesQuery = File::with('attachment')->where('folder_id', $this->uuid)->orderBy($sortCol, $sortDir);
+        $this->files = $permissions->filterVisibleFiles($filesQuery, $user)->get();
 
         $this->countSize = bytesToHuman($this->files->sum('attachment.file_size'));
-        $this->countData = $folders->count() + $files->count();
-        $this->limit = $this->countData ? $this->countData : 0;
+        $this->countData = $this->folders->count() + $this->files->count();
+        $this->limit = $this->countData ?: 0;
+    }
+
+    public function setViewMode(string $mode): void
+    {
+        $this->viewMode = in_array($mode, ['list', 'grid'], true) ? $mode : 'list';
+    }
+
+    public function setSort(string $column): void
+    {
+        if ($this->sortBy === $column) {
+            $this->sortDir = $this->sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+            $this->sortBy = $column;
+            $this->sortDir = 'asc';
+        }
+        $this->loadItems();
     }
 
     public function updateUploadFiles($val)
@@ -73,208 +121,316 @@ class Index extends Component
 
     public function updatedUploadFiles()
     {
-        // #[Validate('image|max:1024')]
+        if ($this->folder) {
+            abort_unless(Gate::allows('create', [Folder::class, $this->folder]) || Auth::user()->can('files.upload') || Auth::user()->can('files.manage'), 403);
+        } else {
+            abort_unless(Auth::user()->can('files.upload') || Auth::user()->can('files.manage'), 403);
+        }
+
+        $this->validate([
+            'upload_files.*' => 'file|max:51200|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,jpg,jpeg,png,gif,webp,zip',
+        ]);
+
+        $storage = app(DocumentStorageService::class);
+        $audit = app(AuditService::class);
 
         DB::beginTransaction();
-        // $this->uploaded_files = [];
-        foreach ($this->upload_files as $file) {
-
-            // $name = $file->getClientOriginalName();
-            $name = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
-            $file_name = str_replace(' ', '_', $name);
-
-            $file_ext = $file->getClientOriginalExtension();
-            $file_size = $file->getSize();
-
-            if ($file_ext == 'zip') {
-                $this->uploadAndExtract($file, $file_name);
-            } else {
+        try {
+            foreach ($this->upload_files as $file) {
+                $originalName = $file->getClientOriginalName();
+                $name = pathinfo($originalName, PATHINFO_FILENAME);
+                $fileExt = strtolower((string) $file->getClientOriginalExtension());
 
                 $newFile = new File();
-
-                $newFile->name = $file_name . '.' . $file_ext;
+                $newFile->name = $name . ($fileExt ? '.' . $fileExt : '');
                 $newFile->folder_id = $this->uuid;
                 $newFile->status = 'PENDING';
-                $newFile->lock_status = NULL;
+                $newFile->lock_status = null;
                 $newFile->created_by = Auth::id();
                 $newFile->save();
 
-                $newFile->attachments()->insert([
-                    'id' => Str::orderedUuid(),
-                    'file_id' => $newFile->id,
-                    'name' => $file_name,
+                $storage->storeUploadedFile($newFile, $file, (string) Auth::id(), 'Initial upload');
 
-                    'file_type' => $file_ext,
-                    'file_size' => $file_size,
-                    'path' => "/uploads/$newFile->id/",
-                    'file' => "/uploads/$newFile->id/$file_name",
-                    'created_at' => Carbon::now(),
-                    'updated_at' => Carbon::now(),
-                    'created_by' => Auth::id()
+                $audit->log("Uploaded {$newFile->name} to " . ($this->folder->name ?? 'root'), [
+                    'event_type' => 'file.uploaded',
+                    'subject' => $newFile,
+                    'file_id' => $newFile->id,
+                    'folder_id' => $this->uuid,
                 ]);
 
-                $text = "Uploaded to " . $this->folder->name . ' : <a href="' . route('file.index') . '?uuid=' . $this->uuid . '">' . $newFile->name . "</a>";
-                $newFile->newActivity($newFile->id, $text);
                 $this->uploaded_files[] = $newFile;
-                $upload = Storage::disk('public')->putFileAs('uploads/' . $newFile->id . '/', $file, $file_name . '.' . $file_ext);
-
-                if ($upload && ($file_ext == 'pdf' || $file_ext == 'PDF' || $file_ext == 'doc' || $file_ext == 'docx' || $file_ext == 'xls' || $file_ext == 'xlsx' || $file_ext == 'pps' || $file_ext == 'ppsx' || $file_ext == 'ppt' || $file_ext == 'pptx')) {
-
-                    $file = File::find($newFile->id);
-                    $path = storage_path('app/public/');
-                }
-
-                DB::commit();
             }
+            DB::commit();
+            $this->upload_files = [];
+            $this->loadItems();
+            session()->flash('success', 'Files uploaded successfully.');
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            session()->flash('error', 'Upload failed: ' . $e->getMessage());
         }
-    }
-
-    public function uploadAndExtract($file, $file_name)
-    {
-        $zipFilePath = $file->path();
-
-        Storage::makeDirectory($file_name);
-
-        $zip = new ZipArchive;
-
-        if ($zip->open($zipFilePath) === True) {
-            $zip->close();
-        }
-        dd($zip->open($zipFilePath));
-
-        Storage::delete($zipFile->path());
-
-        return to_route('dashboard')->with('message', 'File uploaded and extracted successfully');
     }
 
     public function duplicateFile()
     {
+        $source = File::with('attachment')->findOrFail($this->selected_file_id);
+        abort_unless(Gate::allows('view', $source) && (Auth::user()->can('files.upload') || Auth::user()->can('files.manage')), 403);
+
         DB::beginTransaction();
-        $file = File::find($this->selected_file_id);
-
-        $new_file = $file->replicate();
-        $new_file->folder_id = $this->selected_folder_id ? $this->selected_folder_id : $new_file->folder_id;
-        $new_file->save();
-
-        if ($new_file) {
-            $text = "Duplicated from file: <a href=" . route('file.index') . "?uuid=" . $this->selected_file_id . '">' . $new_file->name . "</a>";
-            $new_file->newActivity($new_file->id, $text);
-        }
-
-        $this->flash(
-            'success',
-            'File duplicated succesfully!',
-            [
-                'position' => 'top-end',
-                'timer' => 3000,
-                'toast' => true,
-                'timerProgressBar' => true,
-            ],
-            route('file.index', ['uuid' => $new_file->id])
-        );
-
-        DB::commit();
-    }
-
-    public function setModalFolderId($id)
-    {
-        $this->obj = 'folder';
-
-        $folder = Folder::find($id);
-
-        $this->selected_folder_id = $folder->id;
-        $this->retention_date_end = $folder->active_until;
-    }
-
-    public function setModalFileId($id)
-    {
-        $this->obj = 'file';
-
-        $file = File::find($id);
-
-        $this->selected_file_id = $file->id;
-        $this->retention_date_end = $file->active_until;
-    }
-
-    public function automated_workflow_store()
-    {
         try {
-            if (!$this->approval_group) {
-                $this->validate([
-                    'approval_invited_emails' => 'required|min:5',
-                ]);
-                $invited_emails = explode(',', $this->approval_invited_emails);
-            } else {
-                $this->validate([
-                    'approval_group' => 'required',
-                ]);
-                $group = UserGroup::findOrFail($this->approval_group)->emails;
-                $invited_emails = $group ? explode(',', $group) : 0;
+            $newFile = $source->replicate();
+            $newFile->name = 'Copy of ' . $source->name;
+            $newFile->folder_id = $this->selected_folder_id ?: $source->folder_id;
+            $newFile->created_by = Auth::id();
+            $newFile->current_attachment_id = null;
+            $newFile->save();
+
+            if ($source->attachment) {
+                app(DocumentStorageService::class)->copyAttachmentToFile($source->attachment, $newFile, (string) Auth::id());
             }
 
-            if ($invited_emails) {
+            app(AuditService::class)->log("Duplicated file {$source->name} to {$newFile->name}", [
+                'event_type' => 'file.duplicated',
+                'subject' => $newFile,
+                'file_id' => $newFile->id,
+            ]);
 
-                DB::beginTransaction();
-                $folder = Folder::find($this->selected_folder_id);
-                $folder->approval_resolution = $this->approval_resolution;
-                $folder->approval_status = 'Waiting Approval';
-                $folder->save();
+            DB::commit();
 
-                if ($folder->files) {
-                    foreach ($folder->files as $key => $file) {
-                        $file->approval_resolution = $this->approval_resolution;
-                        $file->approval_status = 'Waiting Approval';
-                        $file->save();
-                    }
-                }
-
-                if ($this->resolution_status == 'Active') {
-
-                    foreach ($invited_emails as $email) {
-                        $approval = $folder->approvals()->create([
-                            'folder_id' => $folder->id,
-                            'email' => $email,
-                            'status' => 'Waiting Approval'
-                        ]);
-
-                        $folder->activities()->create([
-                            'activity' => "Start automated approval to $email",
-                            'created_by' => Auth::id(),
-                            'folder_id' => $this->selected_folder_id,
-                        ]);
-
-                        $data = [
-                            'subject' => 'Document System has invited you to approve ' . '' . $folder->name . '',
-                            'title' => 'Approval Document',
-                            'body' => 'Body',
-                            'id' => $approval->id,
-                            'name' => $folder->name,
-                            'resolution' => $this->approval_resolution,
-                        ];
-
-                        $mail = Mail::to($email)->send(new StartAutomatedApproval($data));
-                    }
-                } else {
-                }
-                DB::commit();
-            }
-
-            $this->flash('success', 'Automated approval started!', [
-                'position' => 'top-end',
-                'timer' => 3000,
-                'toast' => true,
-                'timerProgressBar' => true,
-            ], $this->curent_link);
+            session()->flash('success', 'File duplicated successfully.');
+            $this->redirect(route('file.index', ['uuid' => $newFile->id]), navigate: false);
         } catch (\Throwable $th) {
+            DB::rollBack();
+            session()->flash('error', $th->getMessage());
+        }
+    }
 
-            $this->alert('error', $th->getMessage(), [
-                'position' => 'center',
-                'timer' => 0,
-                'toast' => false,
-                'showCancelButton' => true,
-                'cancelButtonText' => 'OK',
+    public function startRename(string $type, string $id): void
+    {
+        $this->renameTargetType = $type;
+        $this->renameTargetId = $id;
+        if ($type === 'folder') {
+            $folder = Folder::findOrFail($id);
+            abort_unless(Gate::allows('update', $folder), 403);
+            $this->renameValue = (string) $folder->name;
+        } else {
+            $file = File::findOrFail($id);
+            abort_unless(Gate::allows('update', $file), 403);
+            $this->renameValue = (string) $file->name;
+        }
+    }
+
+    public function saveRename(): void
+    {
+        $this->validate([
+            'renameValue' => 'required|string|max:255',
+        ]);
+
+        $newName = trim($this->renameValue);
+
+        if ($this->renameTargetType === 'folder') {
+            $folder = Folder::findOrFail($this->renameTargetId);
+            abort_unless(Gate::allows('update', $folder), 403);
+
+            $duplicate = Folder::where('parent_id', $folder->parent_id)
+                ->where('name', $newName)
+                ->where('id', '!=', $folder->id)
+                ->exists();
+            if ($duplicate) {
+                $this->addError('renameValue', 'Folder name already exists in this parent folder.');
+                return;
+            }
+
+            $oldName = $folder->name;
+            $folder->update(['name' => $newName]);
+
+            app(AuditService::class)->log("Renamed folder {$oldName} to {$newName}", [
+                'event_type' => 'folder.renamed',
+                'subject' => $folder,
+                'folder_id' => $folder->id,
+            ]);
+        } else {
+            $file = File::findOrFail($this->renameTargetId);
+            abort_unless(Gate::allows('update', $file), 403);
+            $oldName = $file->name;
+            $file->update(['name' => $newName]);
+
+            app(AuditService::class)->log("Renamed file {$oldName} to {$newName}", [
+                'event_type' => 'file.renamed',
+                'subject' => $file,
+                'file_id' => $file->id,
             ]);
         }
+
+        $this->reset(['renameTargetId', 'renameValue']);
+        $this->loadItems();
+        session()->flash('success', 'Renamed successfully.');
+    }
+
+    public function moveFile(string $fileId, ?string $targetFolderId): void
+    {
+        $file = File::findOrFail($fileId);
+        abort_unless(Gate::allows('update', $file), 403);
+
+        if ($targetFolderId) {
+            $target = Folder::findOrFail($targetFolderId);
+            abort_unless(Gate::allows('view', $target), 403);
+        }
+
+        $file->update(['folder_id' => $targetFolderId]);
+        app(AuditService::class)->log("Moved file {$file->name}", [
+            'event_type' => 'file.moved',
+            'subject' => $file,
+            'file_id' => $file->id,
+            'folder_id' => $targetFolderId,
+        ]);
+
+        $this->loadItems();
+        session()->flash('success', 'File moved successfully.');
+    }
+
+    public function moveFolder(string $folderId, ?string $targetParentId): void
+    {
+        $folder = Folder::findOrFail($folderId);
+        abort_unless(Gate::allows('update', $folder), 403);
+
+        if ($targetParentId === $folderId) {
+            session()->flash('error', 'Cannot move a folder into itself.');
+            return;
+        }
+
+        if ($targetParentId) {
+            $target = Folder::findOrFail($targetParentId);
+            abort_unless(Gate::allows('view', $target), 403);
+
+            // Prevent cycle: walk ancestors of target
+            $cursor = $target;
+            while ($cursor) {
+                if ((string) $cursor->id === (string) $folderId) {
+                    session()->flash('error', 'Cannot move a folder into its own descendant.');
+                    return;
+                }
+                $cursor = $cursor->parent_id ? Folder::find($cursor->parent_id) : null;
+            }
+        }
+
+        $folder->update(['parent_id' => $targetParentId]);
+        app(AuditService::class)->log("Moved folder {$folder->name}", [
+            'event_type' => 'folder.moved',
+            'subject' => $folder,
+            'folder_id' => $folder->id,
+        ]);
+
+        $this->loadItems();
+        session()->flash('success', 'Folder moved successfully.');
+    }
+
+    public function bulkDelete(): void
+    {
+        if (empty($this->itemSelected)) {
+            return;
+        }
+
+        $audit = app(AuditService::class);
+        DB::beginTransaction();
+        try {
+            foreach ($this->itemSelected as $id) {
+                if ($folder = Folder::find($id)) {
+                    abort_unless(Gate::allows('delete', $folder), 403);
+                    $folder->delete();
+                    $audit->log("Moved folder {$folder->name} to recycle bin", [
+                        'event_type' => 'folder.deleted',
+                        'subject' => $folder,
+                        'folder_id' => $folder->id,
+                    ]);
+                } elseif ($file = File::find($id)) {
+                    abort_unless(Gate::allows('delete', $file), 403);
+                    $file->delete();
+                    $audit->log("Moved file {$file->name} to recycle bin", [
+                        'event_type' => 'file.deleted',
+                        'subject' => $file,
+                        'file_id' => $file->id,
+                    ]);
+                }
+            }
+            DB::commit();
+            $this->itemSelected = [];
+            $this->loadItems();
+            session()->flash('success', 'Selected items moved to recycle bin.');
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            session()->flash('error', $e->getMessage());
+        }
+    }
+
+    public function bulkMove(): void
+    {
+        if (empty($this->itemSelected)) {
+            return;
+        }
+
+        foreach ($this->itemSelected as $id) {
+            if (Folder::where('id', $id)->exists()) {
+                $this->moveFolder((string) $id, $this->moveTargetFolderId);
+            } elseif (File::where('id', $id)->exists()) {
+                $this->moveFile((string) $id, $this->moveTargetFolderId);
+            }
+        }
+
+        $this->itemSelected = [];
+        $this->moveTargetFolderId = null;
+    }
+
+    public function bulkDownloadZip()
+    {
+        if (empty($this->itemSelected)) {
+            session()->flash('warning', 'Select at least one file to download.');
+            return null;
+        }
+
+        $storage = app(DocumentStorageService::class);
+        $files = File::with('attachment')->whereIn('id', $this->itemSelected)->get();
+        if ($files->isEmpty()) {
+            session()->flash('warning', 'No files selected for ZIP download.');
+            return null;
+        }
+
+        $zipDir = storage_path('app/tmp');
+        if (! is_dir($zipDir)) {
+            mkdir($zipDir, 0755, true);
+        }
+        $zipPath = $zipDir . '/docsys-export-' . now()->format('YmdHis') . '.zip';
+
+        $zip = new ZipArchive();
+        if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            session()->flash('error', 'Failed to create ZIP archive.');
+            return null;
+        }
+
+        $added = 0;
+        foreach ($files as $file) {
+            if (! Gate::allows('download', $file)) {
+                continue;
+            }
+            $path = $storage->resolveFilePath($file);
+            if ($path && is_file($path)) {
+                $zip->addFile($path, $file->name);
+                $added++;
+            }
+        }
+        $zip->close();
+
+        if ($added === 0) {
+            @unlink($zipPath);
+            session()->flash('error', 'No downloadable files found in selection.');
+            return null;
+        }
+
+        app(AuditService::class)->log("Bulk downloaded {$added} file(s) as ZIP", [
+            'event_type' => 'file.bulk_downloaded',
+            'folder_id' => $this->uuid,
+        ]);
+
+        return response()->download($zipPath, 'docsys-files.zip')->deleteFileAfterSend(true);
     }
 
     public function retention_store()
@@ -288,24 +444,25 @@ class Index extends Component
 
             DB::beginTransaction();
             if ($this->retention_status == 'Active') {
-
                 if ($this->obj == 'folder') {
-                    $folder = Folder::find($this->selected_folder_id);
+                    $folder = Folder::findOrFail($this->selected_folder_id);
+                    abort_unless(Gate::allows('update', $folder), 403);
                     $folder->active_until = $retention_date_end;
                     $folder->save();
 
                     $folder->activities()->create([
-                        'activity' => "Set retention conditions to: $this->retention_action at " . $retention_date_end->format('d m Y, h:i:s') . "",
+                        'activity' => "Set retention conditions to: $this->retention_action at " . $retention_date_end->format('d m Y, h:i:s'),
                         'created_by' => Auth::id(),
                         'folder_id' => $this->selected_folder_id,
                     ]);
                 } else {
-                    $file = File::find($this->selected_file_id);
+                    $file = File::findOrFail($this->selected_file_id);
+                    abort_unless(Gate::allows('update', $file), 403);
                     $file->active_until = $retention_date_end;
                     $file->save();
 
                     $file->activities()->create([
-                        'activity' => "Set retention conditions to: $this->retention_action at " . $retention_date_end->format('d m Y, h:i:s') . "",
+                        'activity' => "Set retention conditions to: $this->retention_action at " . $retention_date_end->format('d m Y, h:i:s'),
                         'created_by' => Auth::id(),
                         'file_id' => $this->selected_file_id,
                     ]);
@@ -313,110 +470,101 @@ class Index extends Component
             }
             DB::commit();
 
-            $this->flash('success', 'Retention updated!', [
-                'position' => 'top-end',
-                'timer' => 3000,
-                'toast' => true,
-                'timerProgressBar' => true,
-            ], $this->curent_link);
+            session()->flash('success', 'Retention updated!');
+            $this->redirect($this->curent_link, navigate: false);
         } catch (\Throwable $th) {
-
-            $this->alert('error', $th->getMessage(), [
-                'position' => 'center',
-                'timer' => 0,
-                'toast' => false,
-                'showCancelButton' => true,
-                'cancelButtonText' => 'OK',
-            ]);
+            DB::rollBack();
+            session()->flash('error', $th->getMessage());
         }
     }
 
     public function store()
     {
+        abort_unless(Gate::allows('create', [Folder::class, $this->folder]), 403);
+
         try {
             $this->validate([
-                'folder_name' => 'required',
+                'folder_name' => [
+                    'required',
+                    'string',
+                    'max:255',
+                    Rule::unique('folders', 'name')->where(
+                        fn ($q) => $q->where('parent_id', $this->uuid)->whereNull('deleted_at')
+                    ),
+                ],
             ]);
 
             DB::beginTransaction();
 
-            $root = $this->folder;
-
             $child = new Folder();
-            $child->name = $this->folder_name;
-            $child->parent()->associate($root);
+            $child->name = trim((string) $this->folder_name);
+            if ($this->folder) {
+                $child->parent()->associate($this->folder);
+            }
             $child->status = 1;
-            $child->created_by = Auth::user()->id;
+            $child->created_by = Auth::id();
             $child->save();
 
-            $child->newActivity($child->id, $child->name);
+            app(AuditService::class)->log("Created folder: {$child->name}", [
+                'event_type' => 'folder.created',
+                'subject' => $child,
+                'folder_id' => $child->id,
+            ]);
 
             DB::commit();
 
-            $this->flash('success', 'Data berhasil di simpan!', [
-                'position' => 'top-end',
-                'timer' => 3000,
-                'toast' => true,
-                'timerProgressBar' => true,
-            ], $this->curent_link);
+            session()->flash('success', 'Folder created successfully.');
+            $this->redirect($this->curent_link, navigate: false);
         } catch (\Throwable $th) {
-
-            $this->alert('error', $th->getMessage(), [
-                'position' => 'center',
-                'timer' => 0,
-                'toast' => false,
-                'showCancelButton' => true,
-                'cancelButtonText' => 'OK',
-            ]);
+            DB::rollBack();
+            session()->flash('error', $th->getMessage());
         }
     }
 
     public function delete()
     {
-        foreach ($this->itemSelected as $item) {
-            $folder = Folder::find($item);
-
-            DB::beginTransaction();
-            $folder->delete();
-            dd($folder);
-            DB::commit();
-        }
-
-        $this->dispatchBrowserEvent('swal', [
-            'title' => 'Berhasil',
-            'icon' => 'success',
-            'text' => 'Data berhasil di hapus',
-        ]);
-
-        $this->emit('refreshComponent');
-
-        $this->itemSelected = [];
-        $this->countSelected = 0;
+        $this->bulkDelete();
     }
 
     public function destroy_file($id, $permanent = false)
     {
         DB::beginTransaction();
-        $file = File::withTrashed()->findOrFail($id);
-        if ($permanent) {
-            $text = "Permanent deleted file" . ' : <a href="#">' . $file->name . "</a>";
-            $file->newActivity($file->id, $text);
-        } else {
-            $file->delete();
-            $text = "Deleted file" . ' : <a href="' . route('file.index') . '?uuid=' . $this->uuid . '">' . $file->name . "</a>";
-            $file->newActivity($file->id, $text);
-        }
-        dd($file->activities());
-        DB::commit();
+        try {
+            $file = File::withTrashed()->findOrFail($id);
+            abort_unless(Gate::allows('delete', $file), 403);
 
-        return redirect()->route('doc.recycle-bin');
+            if ($permanent) {
+                app(AuditService::class)->log("Permanently deleted file: {$file->name}", [
+                    'event_type' => 'file.force_deleted',
+                    'subject' => $file,
+                    'file_id' => $file->id,
+                ]);
+                foreach ($file->attachments as $attachment) {
+                    $attachment->forceDelete();
+                }
+                $file->forceDelete();
+            } else {
+                $file->delete();
+                app(AuditService::class)->log("Deleted file: {$file->name}", [
+                    'event_type' => 'file.deleted',
+                    'subject' => $file,
+                    'file_id' => $file->id,
+                ]);
+            }
+            DB::commit();
+            session()->flash('success', $permanent ? 'File permanently deleted.' : 'File moved to recycle bin.');
+            $this->redirect(route('recycle-bin'), navigate: false);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            session()->flash('error', $e->getMessage());
+        }
     }
 
     public function del_file($id)
     {
-        $this->delete_id = $id;
-
         $file = File::withTrashed()->findOrFail($id);
+        abort_unless(Gate::allows('delete', $file), 403);
+        $this->delete_id = $id;
 
         $this->alert('question', '', [
             'title' => 'Anda yakin akan menghapus file ini ?',
@@ -437,19 +585,24 @@ class Index extends Component
     {
         DB::beginTransaction();
         $file = File::withTrashed()->findOrFail($this->delete_id);
+        abort_unless(Gate::allows('delete', $file), 403);
         $file->delete();
-        $text = "Deleted file" . ' : <a href="' . route('file.index') . '?uuid=' . $this->delete_id . '">' . $file->name . "</a>";
-        $file->newActivity($file->id, $text);
+        app(AuditService::class)->log("Deleted file: {$file->name}", [
+            'event_type' => 'file.deleted',
+            'subject' => $file,
+            'file_id' => $file->id,
+        ]);
 
         DB::commit();
 
-        $this->flash('success', 'File berhasil dihapus.', [], $this->curent_link);
+        session()->flash('success', 'File berhasil dihapus.');
+        $this->redirect($this->curent_link, navigate: false);
     }
 
     public function cancelDelete()
     {
         $this->reset(['delete_id']);
-        redirect($this->curent_link);
+        $this->redirect($this->curent_link, navigate: false);
     }
 
     public function render()

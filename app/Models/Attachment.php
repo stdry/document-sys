@@ -15,11 +15,24 @@ class Attachment extends Model
         'file',
         'file_type',
         'file_size',
+        'version_number',
+        'checksum',
+        'notes',
+        'is_current',
         'path',
         'custom_fields',
         'created_by',
-        'user_id'
+        'user_id',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'file_size' => 'integer',
+            'version_number' => 'integer',
+            'is_current' => 'boolean',
+        ];
+    }
 
     public function has_file()
     {

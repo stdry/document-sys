@@ -4,7 +4,9 @@ namespace App\Livewire;
 
 use App\Models\File;
 use App\Models\Folder;
+use App\Services\PermissionService;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Env;
 use Livewire\Component;
 use Illuminate\Support\Facades\Request;
@@ -37,11 +39,13 @@ class Search extends Component
 
     public function mount()
     {
+        abort_unless(Auth::check() && Auth::user()->can('files.view'), 403);
         $this->query = request()->q;
         $this->filter_folder = request()->filter_folder;
         $this->link = env("APP_URL") . Request::getRequestUri();
 
-        $this->all_folders = Folder::orderBy('created_at')->get();
+        $permissions = app(PermissionService::class);
+        $this->all_folders = $permissions->filterVisibleFolders(Folder::orderBy('created_at'), Auth::user())->get();
 
         $this->filter_folder = request()->folder;
         $this->setTables();
@@ -125,10 +129,15 @@ class Search extends Component
                     }
                 })
                 ->when(!empty($this->filter_date_start) || !empty($this->filter_date_end), function ($query) {
-                    $from = Carbon::parse($this->filter_date_start)->format('Y-m-d');
-                    $to = Carbon::parse($this->filter_date_end)->format('Y-m-d');
-
-                    $query->whereBetween('created_at', [$from, $to]);
+                    $from = $this->filter_date_start ? Carbon::parse($this->filter_date_start)->startOfDay() : null;
+                    $to = $this->filter_date_end ? Carbon::parse($this->filter_date_end)->endOfDay() : null;
+                    if ($from && $to) {
+                        $query->whereBetween('created_at', [$from, $to]);
+                    } elseif ($from) {
+                        $query->where('created_at', '>=', $from);
+                    } elseif ($to) {
+                        $query->where('created_at', '<=', $to);
+                    }
                 });
 
 
@@ -149,10 +158,15 @@ class Search extends Component
                                 $file = $this->pdf_to_text($url);
                             } else {
 
-                                $path =  ($file_ext == 'doc' || $file_ext == 'docx' ||  $file_ext == 'xls' || $file_ext == 'xlsx' || $file_ext == 'pps' || $file_ext == 'ppsx' || $file_ext == 'ppt' || $file_ext == 'pptx') ? storage_path('app/public' . $value->attachment->name) . '.jpg' : storage_path('app/public' . $value->attachment->file);
-
-                                $ocr = app()->make(OcrAbstract::class);
-                                $file = $ocr->scan($path);
+                                $service = app(\App\Services\DocumentStorageService::class);
+                                $path = $service->resolveFilePath($value);
+                                if (! $path || ! is_file($path)) { continue; }
+                                try {
+                                    $ocr = app()->make(OcrAbstract::class);
+                                    $file = $ocr->scan($path);
+                                } catch (\Throwable $e) {
+                                    continue;
+                                }
                             }
 
                             // Match ocr extract with parsed text
@@ -189,11 +203,11 @@ class Search extends Component
                         foreach ($query->get() as $key => $value) {
                             if ($value->attachment) {
 
-                                $path = storage_path('app/public/' . $value->attachment->file);
-
-                                $file = file_get_contents($path);
-
-                                if (strpos($file, $this->query)) {
+                                $service = app(\App\Services\DocumentStorageService::class);
+                                $path = $service->resolveFilePath($value);
+                                if (! $path || ! is_file($path)) { continue; }
+                                $file = @file_get_contents($path);
+                                if (is_string($file) && $this->query && stripos($file, $this->query) !== false) {
                                     $ids[] = $value->id;
                                 }
                             }
@@ -213,15 +227,27 @@ class Search extends Component
                     }
                 })
                 ->when(!empty($this->filter_by_date) || !empty($this->filter_date_end), function ($query) {
-                    $from = Carbon::parse($this->filter_date_start)->format('Y-m-d');
-                    $to = Carbon::parse($this->filter_date_end)->format('Y-m-d');
-
-                    $query->whereBetween('created_at', [$from, $to]);
+                    $from = $this->filter_date_start ? Carbon::parse($this->filter_date_start)->startOfDay() : null;
+                    $to = $this->filter_date_end ? Carbon::parse($this->filter_date_end)->endOfDay() : null;
+                    if ($from && $to) {
+                        $query->whereBetween('created_at', [$from, $to]);
+                    } elseif ($from) {
+                        $query->where('created_at', '>=', $from);
+                    } elseif ($to) {
+                        $query->where('created_at', '<=', $to);
+                    }
                 });
-            $this->folders = ($this->search_on == 'file_name' || $this->search_on == 'content' || $this->search_on == 'ocr') ? [] : $folders->get();
-            $this->files =  $this->search_on == 'folder_name' ? [] : $files->get();
+            $permissions = app(PermissionService::class);
+            $user = Auth::user();
+            if ($user) {
+                $folders = $permissions->filterVisibleFolders($folders, $user);
+                $files = $permissions->filterVisibleFiles($files, $user);
+            }
 
-            $this->count = ($this->search_on == 'file_name' || $this->search_on == 'content' || $this->search_on == 'ocr') ? $files->count() : ($this->search_on == 'folder_name' ? $folders->count() : $folders->count() + $files->count());
+            $this->folders = ($this->search_on == 'file_name' || $this->search_on == 'content' || $this->search_on == 'ocr') ? collect() : $folders->get();
+            $this->files =  $this->search_on == 'folder_name' ? collect() : $files->get();
+
+            $this->count = $this->folders->count() + $this->files->count();
         } else {
             $this->folders = [];
             $this->files =  [];
@@ -232,10 +258,16 @@ class Search extends Component
 
     public function pdf_to_text($url)
     {
+        $apiKey = config('services.pdfco.key');
+        $baseUrl = rtrim((string) config('services.pdfco.base_url', $this->pdfco_url), '/');
+        if (! $apiKey) {
+            return '';
+        }
+
         $response = Http::withHeaders([
             'Content-Type' => 'application/json',
-            'x-api-key' => 'yoxgii@gmail.com_SdM3oNfwdBEG9dP3QxRYqkRNMzTbZ5f1B7gaPdWQFaWbjWwxu7QdsRTsgMBQbQfd'
-        ])->post($this->pdfco_url . 'convert/to/text', [
+            'x-api-key' => $apiKey
+        ])->post($baseUrl . '/convert/to/text', [
             'url' => $url,
             'inline' => true,
             'async' => false,

@@ -52,6 +52,30 @@ class Folder extends Model
         return $this->belongsTo(self::class, 'parent_id');
     }
 
+    /**
+     * Walk parent_id chain instead of using PostgreSQL ltree `@>` operator on varchar path.
+     * Returns [self, parent, grandparent, ..., root].
+     */
+    public function joinAncestors()
+    {
+        $chain = collect();
+        $current = $this;
+        $visited = [];
+
+        while ($current && ! in_array((string) $current->id, $visited, true)) {
+            $visited[] = (string) $current->id;
+            $chain->push($current);
+            $current = $current->parent_id ? self::find($current->parent_id) : null;
+        }
+
+        return $chain;
+    }
+
+    public function getAncestorsAttribute()
+    {
+        return $this->joinAncestors()->slice(1)->values();
+    }
+
     public function children()
     {
         return $this->hasMany(self::class, 'parent_id');

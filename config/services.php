@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    'convertapi' => [
+        'secret' => env('CONVERTAPI_SECRET'),
+    ],
+
+    'pdfco' => [
+        'key' => env('PDFCO_API_KEY'),
+        'base_url' => env('PDFCO_BASE_URL', 'https://api.pdf.co/v1/pdf/'),
+    ],
+
 ];

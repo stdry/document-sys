@@ -3,9 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
@@ -15,13 +14,19 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        DB::table('users')->insert([
-            'id' => Str::orderedUuid(),
-            'name' => 'Admin',
-            'email' => 'noreply.dev.std@gmail.com',
-            'password' => bcrypt(123),
-            'created_at' => Carbon::now(),
-            'updated_at' => Carbon::now(),
-        ]);
+        $this->call(RolesAndPermissionsSeeder::class);
+
+        $admin = User::query()->firstOrCreate(
+            ['email' => 'noreply.dev.std@gmail.com'],
+            [
+                'id' => (string) Str::orderedUuid(),
+                'name' => 'Admin',
+                'password' => Hash::make('12345678'),
+            ]
+        );
+
+        if (! $admin->hasRole('admin')) {
+            $admin->assignRole('admin');
+        }
     }
 }

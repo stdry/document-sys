@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Request;
 use Jantinnerezo\LivewireAlert\LivewireAlert;
 use Livewire\Component;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
 
@@ -35,6 +36,7 @@ class User extends Component
 
     public function mount()
     {
+        abort_unless(Auth::user() && Auth::user()->can('users.manage'), 403);
         $this->curent_link = Request::url();
 
         $this->users = ModelsUser::get();

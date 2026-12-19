@@ -21,22 +21,48 @@ class RecycleBin extends Component
     public function mount()
     {
         $this->curent_link = Request::url();
+        $this->loadItems();
+    }
 
-        $this->files = File::onlyTrashed()->get();
-        $this->folders = Folder::onlyTrashed()->get();
+    public function loadItems()
+    {
+        $this->files = File::onlyTrashed()->orderByDesc('deleted_at')->get();
+        $this->folders = Folder::onlyTrashed()->orderByDesc('deleted_at')->get();
     }
 
     public function restore($id)
     {
         $file = File::withTrashed()->findOrFail($id);
-        // $file->newActivity($file->id, $file->name, $this->folder->name);
-        // $file->newActivity(ucfirst(config('settings.file_label_singular')) . " Restored");
-
-        $text = "Restored folder" . ' : <a href="' . route('file.index') . '?uuid=' . $this->uuid . '">' . $file->name . "</a>";
-        $file->newActivity($file->id, $text);
-
         $file->restore();
-        return redirect()->route('doc.recycle-bin');
+        $text = "Restored file" . ' : <a href="' . route('file.index') . '?uuid=' . $file->id . '">' . e($file->name) . "</a>";
+        $file->newActivity($file->id, $text);
+        $this->loadItems();
+        session()->flash('success', 'File restored.');
+    }
+
+    public function restoreFolder($id)
+    {
+        $folder = Folder::withTrashed()->findOrFail($id);
+        $folder->restore();
+        $text = "Restored folder" . ' : <a href="' . route('folder.index') . '?uuid=' . $folder->id . '">' . e($folder->name) . "</a>";
+        $folder->newActivity($folder->id, $text);
+        $this->loadItems();
+        session()->flash('success', 'Folder restored.');
+    }
+
+    public function deletePermanently($id)
+    {
+        $file = File::withTrashed()->findOrFail($id);
+        foreach ($file->attachments as $attachment) {
+            $path = ltrim((string) $attachment->file, '/');
+            if ($path !== '') {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($path);
+            }
+        }
+        $file->attachments()->delete();
+        $file->forceDelete();
+        $this->loadItems();
+        session()->flash('success', 'File permanently deleted.');
     }
 
     public function render()

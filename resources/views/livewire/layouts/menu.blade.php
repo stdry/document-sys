@@ -33,15 +33,12 @@
                         $parent_folders = App\Models\Folder::whereNull('parent_id')->orderBy('created_at')->get();
 
                         if (Request::is('admin/folder*')) {
-                            $first_ancestor = App\Models\Folder::find(request()->uuid)
-                                ->joinAncestors()
-                                ->last()->id;
+                            $current_folder = request()->uuid ? App\Models\Folder::find(request()->uuid) : null;
+                            $first_ancestor = $current_folder?->joinAncestors()->last()?->id;
                         } elseif (Request::is('admin/file*')) {
-                            $q = App\Models\File::find(request()->uuid);
-
-                            $first_ancestor = App\Models\Folder::find($q->folder_id)
-                                ->joinAncestors()
-                                ->last()->id;
+                            $q = request()->uuid ? App\Models\File::find(request()->uuid) : null;
+                            $current_folder = ($q && $q->folder_id) ? App\Models\Folder::find($q->folder_id) : null;
+                            $first_ancestor = $current_folder?->joinAncestors()->last()?->id;
                         } else {
                             $first_ancestor = null;
                         }

@@ -13,15 +13,20 @@ class File extends Model
 
     public $fillable = [
         'name',
+        'folder_id',
+        'current_attachment_id',
         'description',
         'status',
         'lock_status',
+        'locked_by',
+        'locked_at',
         'created_by',
         'custom_fields',
         'verified_at',
         'verified_by',
         'date',
-        'due_date'
+        'due_date',
+        'active_until',
     ];
 
     /**
@@ -67,6 +72,11 @@ class File extends Model
         return $this->belongsTo(User::class, 'verified_by', 'id');
     }
 
+    public function lockedBy()
+    {
+        return $this->belongsTo(User::class, 'locked_by', 'id');
+    }
+
     public function folder()
     {
         return $this->belongsTo(Folder::class, 'folder_id');
@@ -84,13 +94,26 @@ class File extends Model
 
     public function attachment()
     {
-        return $this->hasOne(Attachment::class, 'file_id', 'id')->latest();
-        // return $this->hasOne('App\Model\PhoneNumber')->latest();
+        if ($this->current_attachment_id) {
+            return $this->hasOne(Attachment::class, 'id', 'current_attachment_id');
+        }
+
+        return $this->hasOne(Attachment::class, 'file_id', 'id')
+            ->orderByDesc('is_current')
+            ->orderByDesc('version_number')
+            ->latest();
+    }
+
+    public function currentAttachment()
+    {
+        return $this->belongsTo(Attachment::class, 'current_attachment_id', 'id');
     }
 
     public function attachments()
     {
-        return $this->hasMany(Attachment::class, 'file_id', 'id')->orderBy('updated_at', 'DESC');
+        return $this->hasMany(Attachment::class, 'file_id', 'id')
+            ->orderByDesc('version_number')
+            ->orderByDesc('updated_at');
     }
 
     public function activities()

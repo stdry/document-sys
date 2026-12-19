@@ -3,7 +3,12 @@
 namespace App\Livewire\Account;
 
 use App\Models\FileShare;
+use App\Models\ResourcePermission;
 use App\Models\User;
+use App\Services\AuditService;
+use App\Services\PermissionService;
+use App\Services\ShareService;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Request;
 use Jantinnerezo\LivewireAlert\LivewireAlert;
@@ -13,10 +18,9 @@ class AccessOverviewIndex extends Component
 {
     use LivewireAlert;
 
-    public $users, $public_links;
+    public $users, $public_links, $email_shares, $resource_permissions;
     public $name, $email, $position;
     public $e_id, $e_name, $e_email, $e_position;
-
     public $curent_link;
 
     protected $messages = [
@@ -24,22 +28,35 @@ class AccessOverviewIndex extends Component
         'email.unique' => 'Email sudah terdaftar..',
     ];
 
-    protected $listeners = [
-        // 'refreshComponent' => '$refresh',
-        'searchUpdated' => 'searchUpdated',
-    ];
-
     public function mount()
     {
+        abort_unless(Auth::user() && Auth::user()->can('shares.manage'), 403);
         $this->curent_link = Request::url();
-        $this->users = User::get();
+        $this->loadOverviewData();
+    }
 
-        $this->public_links = FileShare::whereNotNull('by_link')->get();
+    private function loadOverviewData(): void
+    {
+        $this->users = User::with('roles')->get();
+        $this->public_links = FileShare::with('file')
+            ->where('by_link', true)
+            ->whereNull('revoked_at')
+            ->latest()
+            ->get();
+        $this->email_shares = FileShare::with(['file', 'userGroup'])
+            ->whereNotNull('email')
+            ->whereNull('revoked_at')
+            ->latest()
+            ->get();
+        $this->resource_permissions = ResourcePermission::with('grantedBy')
+            ->latest()
+            ->get();
     }
 
     public function edit_user($id)
     {
-        $user = User::find($id);
+        abort_unless(Auth::user() && Auth::user()->can('users.manage'), 403);
+        $user = User::findOrFail($id);
         $this->e_id = $user->id;
         $this->e_name = $user->name;
         $this->e_email = $user->email;
@@ -48,11 +65,11 @@ class AccessOverviewIndex extends Component
 
     public function store_edit()
     {
+        abort_unless(Auth::user() && Auth::user()->can('users.manage'), 403);
         try {
             $this->validate([
                 'e_name' => 'required|min:3',
-                // 'email' => 'required|email|unique:users,email',
-                'e_position' => '',
+                'e_position' => 'nullable|string|max:255',
             ]);
 
             DB::beginTransaction();
@@ -62,58 +79,99 @@ class AccessOverviewIndex extends Component
             $user->position = $this->e_position;
             $user->save();
 
-            $text = "Modified team user : $user->email";
-            $user->newActivity($this->e_id, $text);
+            app(AuditService::class)->log("Modified team user: {$user->email}", [
+                'event_type' => 'user.updated',
+                'subject' => $user,
+            ]);
 
             DB::commit();
 
-            $this->flash('success', 'Data berhasil di simpan!', [
-                'position' => 'top-end',
-                'timer' => 3000,
-                'toast' => true,
-                'timerProgressBar' => true,
-            ], $this->curent_link);
+            session()->flash('success', 'Data berhasil disimpan.');
+            $this->redirect($this->curent_link, navigate: false);
         } catch (\Throwable $th) {
-
-            $this->flash('error', $th->getMessage(), [
-                'position' => 'center',
-                'timer' => 0,
-                'toast' => false,
-                'showCancelButton' => true,
-                'cancelButtonText' => 'OK',
-            ], $this->curent_link);
+            DB::rollBack();
+            session()->flash('error', $th->getMessage());
+            $this->redirect($this->curent_link, navigate: false);
         }
     }
 
-    public function remove_all_access()
+    public function remove_all_access(?string $userId = null)
     {
+        abort_unless(Auth::user() && Auth::user()->can('shares.manage'), 403);
+        if (! $userId) {
+            session()->flash('warning', 'Select a user to revoke access.');
+            return;
+        }
+
+        $targetUser = User::findOrFail($userId);
+        if ((string) $targetUser->id === (string) Auth::id()) {
+            session()->flash('warning', 'Cannot revoke your own access.');
+            return;
+        }
+
+        DB::transaction(function () use ($targetUser) {
+            $revokedGrants = app(PermissionService::class)->revokeAllForUser((string) $targetUser->id);
+            $revokedShares = FileShare::where('email', $targetUser->email)
+                ->whereNull('revoked_at')
+                ->update(['revoked_at' => now()]);
+
+            app(AuditService::class)->log("Revoked all access for {$targetUser->email}", [
+                'event_type' => 'access.revoked_all',
+                'subject' => $targetUser,
+                'metadata' => [
+                    'revoked_grants' => $revokedGrants,
+                    'revoked_shares' => $revokedShares,
+                ],
+            ]);
+        });
+
+        $this->loadOverviewData();
+        session()->flash('success', "All resource & share access revoked for {$targetUser->email}.");
+    }
+
+    public function removePublicLink($id)
+    {
+        abort_unless(Auth::user() && Auth::user()->can('shares.manage'), 403);
         try {
-            DB::beginTransaction();
-
-            // $user = User::findOrFail($this->e_id);
-            // $user->name = $this->e_name;
-            // $user->save();
-
-            DB::commit();
-
-            $this->flash('success', 'Semua akses telah dihapus!', [
-                'position' => 'top-end',
-                'timer' => 3000,
-                'toast' => true,
-                'timerProgressBar' => true,
-            ], $this->curent_link);
+            $share = FileShare::where('by_link', true)->findOrFail($id);
+            app(ShareService::class)->revoke($share);
+            app(AuditService::class)->log("Revoked public link {$share->id}", [
+                'event_type' => 'share.revoked',
+                'subject' => $share->file,
+                'file_id' => $share->file_id,
+            ]);
+            $this->loadOverviewData();
+            session()->flash('success', 'Public link revoked.');
         } catch (\Throwable $th) {
-
-            $this->flash('error', $th->getMessage(), [
-                'position' => 'center',
-                'timer' => 0,
-                'toast' => false,
-                'showCancelButton' => true,
-                'cancelButtonText' => 'OK',
-            ], $this->curent_link);
+            session()->flash('error', $th->getMessage());
         }
     }
 
+    public function revokeEmailShare($id)
+    {
+        abort_unless(Auth::user() && Auth::user()->can('shares.manage'), 403);
+        $share = FileShare::findOrFail($id);
+        app(ShareService::class)->revoke($share);
+        app(AuditService::class)->log("Revoked share for {$share->email}", [
+            'event_type' => 'share.revoked',
+            'subject' => $share->file,
+            'file_id' => $share->file_id,
+        ]);
+        $this->loadOverviewData();
+        session()->flash('success', 'Share access revoked.');
+    }
+
+    public function revokeResourcePermission($id)
+    {
+        abort_unless(Auth::user() && Auth::user()->can('shares.manage'), 403);
+        $grant = ResourcePermission::findOrFail($id);
+        $grant->delete();
+        app(AuditService::class)->log("Revoked resource permission {$grant->permission} on {$grant->resource_type}:{$grant->resource_id}", [
+            'event_type' => 'permission.revoked',
+        ]);
+        $this->loadOverviewData();
+        session()->flash('success', 'Resource permission revoked.');
+    }
 
     public function render()
     {

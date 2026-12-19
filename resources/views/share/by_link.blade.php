@@ -71,8 +71,9 @@
                                                                 <tr>
                                                                     <td>
                                                                         <div class="d-flex align-items-center">
+                                                                            @php($shareKey = $share->token ?: $share->id)
                                                                             <a
-                                                                                href="{{ route('public.preview.files', $share->id) }}">
+                                                                                href="{{ route('public.preview.files', $shareKey) }}">
                                                                                 <span class="icon-wrapper">
                                                                                     <i
                                                                                         class="ki-duotone ki-file fs-2x text-primary me-4">
@@ -81,21 +82,21 @@
                                                                                     </i>
                                                                                 </span>
                                                                             </a>
-                                                                            <a href="{{ route('public.preview.files', $share->id) }}"
+                                                                            <a href="{{ route('public.preview.files', $shareKey) }}"
                                                                                 class="text-gray-800 text-hover-primary">
                                                                                 {{ $attachment->name }}
                                                                             </a>
                                                                         </div>
                                                                     </td>
                                                                     <td>
-                                                                        @if ($share->role == 'Download' || $share->role == 'Editor')
-                                                                            <a href="{{ route('public.download.files', $share->id) }}"
+                                                                        @if ($canDownload ?? in_array($share->role, ['Download', 'Editor'], true))
+                                                                            <a href="{{ route('public.download.files', $shareKey) }}"
                                                                                 title="Download"
                                                                                 class="btn btn-icon btn-custom btn-icon-muted btn-active-light btn-active-color-primary w-35px h-35px">
                                                                                 <i class="fas fa-download"></i>
                                                                             </a>
                                                                         @else
-                                                                            -
+                                                                            <span class="badge badge-light-warning">Preview Only</span>
                                                                         @endif
                                                                     </td>
                                                                 </tr>

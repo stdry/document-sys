@@ -7,7 +7,7 @@
                 <div class="card-header pt-10">
                     <div class="d-flex align-items-center">
                         <div class="d-flex flex-column">
-                            <h2 class="mb-1">{{ $folder->name }}</h2>
+                            <h2 class="mb-1">{{ $folder->name ?? 'All Folders' }}</h2>
                             <div class="text-muted fw-bold">
                                 <a>File Manager</a>
                                 <span class="mx-3">|</span>{{ $countSize }}
@@ -41,7 +41,13 @@
                     </div>
 
                     <div class="card-toolbar">
-                        <div class="d-flex justify-content-end" data-kt-filemanager-table-toolbar="base">
+                        <div class="d-flex justify-content-end align-items-center" data-kt-filemanager-table-toolbar="base">
+                            <div class="btn-group me-3" role="group" aria-label="View mode">
+                                <button type="button" wire:click="setViewMode('list')"
+                                    class="btn btn-sm {{ $viewMode === 'list' ? 'btn-primary' : 'btn-light-primary' }}">List</button>
+                                <button type="button" wire:click="setViewMode('grid')"
+                                    class="btn btn-sm {{ $viewMode === 'grid' ? 'btn-primary' : 'btn-light-primary' }}">Grid</button>
+                            </div>
                             <button type="button" class="btn btn-sm btn-light-primary me-3" {{-- id="kt_file_manager_new_folder" --}}
                                 data-bs-toggle="modal" data-bs-target="#kt_file_manager_new_folder">
                                 <i class="ki-solid ki-add-folder fs-2"></i>
@@ -220,29 +226,110 @@
                         @endif
                     @endif
 
-                    {{-- Breadcumbs --}}
+                    {{-- Status banners --}}
+                    @if (session()->has('success'))
+                        <div class="alert alert-success py-3 px-4 mb-5">{{ session('success') }}</div>
+                    @endif
+                    @if (session()->has('error'))
+                        <div class="alert alert-danger py-3 px-4 mb-5">{{ session('error') }}</div>
+                    @endif
+                    @if (session()->has('warning'))
+                        <div class="alert alert-warning py-3 px-4 mb-5">{{ session('warning') }}</div>
+                    @endif
+
+                    <div wire:loading.flex style="display: none;" class="align-items-center text-muted mb-4">
+                        <span class="spinner-border spinner-border-sm me-2"></span> Loading...
+                    </div>
+
+                    @if (!empty($itemSelected))
+                        <div class="d-flex flex-wrap align-items-center gap-2 bg-light-primary rounded p-3 mb-5">
+                            <span class="fw-bold me-2">{{ count($itemSelected) }} selected</span>
+                            <select wire:model="moveTargetFolderId" class="form-select form-select-sm w-auto">
+                                <option value="">Root folder</option>
+                                @foreach ($availableFolders as $af)
+                                    <option value="{{ $af->id }}">{{ $af->name }}</option>
+                                @endforeach
+                            </select>
+                            <button type="button" wire:click="bulkMove" class="btn btn-sm btn-light-primary">Move</button>
+                            <button type="button" wire:click="bulkDownloadZip" class="btn btn-sm btn-light-info">Download ZIP</button>
+                            <button type="button" wire:click="bulkDelete"
+                                wire:confirm="Move selected items to recycle bin?"
+                                class="btn btn-sm btn-light-danger">Delete</button>
+                        </div>
+                    @endif
+
+                    {{-- Breadcrumbs --}}
                     <div class="d-flex flex-stack mt-8 mb-8">
                         <div class="badge badge-lg badge-light-primary">
                             <div class="d-flex align-items-center flex-wrap">
-                                <i class="ki-duotone ki-home fs-2 text-primary me-3">
-                                    <span class="path1"></span>
-                                    <span class="path2"></span>
-                                </i>
+                                <a href="{{ route('folder.index') }}" class="text-primary me-1">
+                                    <i class="ki-duotone ki-home fs-2 text-primary me-2">
+                                        <span class="path1"></span>
+                                        <span class="path2"></span>
+                                    </i>
+                                </a>
 
                                 @foreach ($ancestors as $ancestor)
-                                    <a
-                                        href="{{ route('folder.index') }}?uuid={{ $ancestor->id }}">{{ $ancestor->name }}</a>
-                                    @if ($ancestor->name != $folder->name)
+                                    <a href="{{ route('folder.index') }}?uuid={{ $ancestor->id }}">{{ $ancestor->name }}</a>
+                                    @if (!$loop->last)
                                         <i class="ki-duotone ki-right fs-2 text-primary mx-1"></i>
                                     @endif
                                 @endforeach
 
                             </div>
                         </div>
-                        <div class="badge badge-lg badge-primary">
-                            <span id="kt_file_manager_items_counter">2 items</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <button type="button" wire:click="setSort('name')" class="btn btn-sm btn-light">
+                                Name {{ $sortBy === 'name' ? ($sortDir === 'asc' ? '↑' : '↓') : '' }}
+                            </button>
+                            <button type="button" wire:click="setSort('updated_at')" class="btn btn-sm btn-light">
+                                Modified {{ $sortBy === 'updated_at' ? ($sortDir === 'asc' ? '↑' : '↓') : '' }}
+                            </button>
+                            <div class="badge badge-lg badge-primary">
+                                <span id="kt_file_manager_items_counter">{{ $countData }} items</span>
+                            </div>
                         </div>
                     </div>
+
+                    @if ($countData === 0)
+                        <div class="text-center py-15 text-muted">
+                            <i class="ki-duotone ki-folder fs-3x text-gray-400 mb-3">
+                                <span class="path1"></span>
+                                <span class="path2"></span>
+                            </i>
+                            <div class="fs-5 fw-semibold">This folder is empty</div>
+                            <div class="fs-7">Upload a file or create a new folder to get started.</div>
+                        </div>
+                    @endif
+
+                    @if ($viewMode === 'grid' && $countData > 0)
+                        <div class="row g-4 mb-6">
+                            @foreach ($folders as $fd)
+                                <div class="col-6 col-md-4 col-lg-3">
+                                    <div class="card card-bordered p-4 h-100">
+                                        <div class="d-flex align-items-center justify-content-between mb-2">
+                                            <input class="form-check-input" type="checkbox" wire:model.live="itemSelected" value="{{ $fd->id }}" />
+                                            <i class="ki-duotone ki-folder fs-2x text-primary"><span class="path1"></span><span class="path2"></span></i>
+                                        </div>
+                                        <a href="{{ route('folder.index', ['uuid' => $fd->id]) }}" class="fw-bold text-gray-800 text-hover-primary text-truncate">{{ $fd->name }}</a>
+                                        <div class="text-muted fs-8 mt-1">{{ optional($fd->updated_at)->diffForHumans() }}</div>
+                                    </div>
+                                </div>
+                            @endforeach
+                            @foreach ($files as $fl)
+                                <div class="col-6 col-md-4 col-lg-3">
+                                    <div class="card card-bordered p-4 h-100">
+                                        <div class="d-flex align-items-center justify-content-between mb-2">
+                                            <input class="form-check-input" type="checkbox" wire:model.live="itemSelected" value="{{ $fl->id }}" />
+                                            <i class="ki-duotone ki-file fs-2x text-info"><span class="path1"></span><span class="path2"></span></i>
+                                        </div>
+                                        <a href="{{ route('file.index', ['uuid' => $fl->id]) }}" class="fw-bold text-gray-800 text-hover-primary text-truncate">{{ $fl->name }}</a>
+                                        <div class="text-muted fs-8 mt-1">{{ optional($fl->updated_at)->diffForHumans() }}</div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
 
                     <table id="kt_file_manager_list" data-kt-filemanager-table="folders"
                         class="table align-middle table-row-dashed fs-6 gy-5">
