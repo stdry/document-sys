@@ -25,9 +25,10 @@ class WorkflowService
         ?User $starter = null,
         string $type = 'approval',
         ?Carbon $dueAt = null,
-        ?WorkflowTemplate $template = null
+        ?WorkflowTemplate $template = null,
+        ?string $resolution = null
     ): WorkflowInstance {
-        return DB::transaction(function () use ($file, $steps, $starter, $type, $dueAt, $template) {
+        return DB::transaction(function () use ($file, $steps, $starter, $type, $dueAt, $template, $resolution) {
             $instance = WorkflowInstance::create([
                 'template_id' => $template?->id,
                 'file_id' => $file->id,
@@ -37,6 +38,7 @@ class WorkflowService
                 'resolution_rule' => $template?->resolution_rule ?? 'serial',
                 'started_by' => $starter?->id,
                 'due_at' => $dueAt,
+                'summary' => $resolution ? mb_substr(trim($resolution), 0, 1000) : null,
             ]);
 
             foreach (array_values($steps) as $index => $step) {
@@ -77,7 +79,7 @@ class WorkflowService
         });
     }
 
-    public function decideTask(WorkflowTask $task, User $actor, string $decision, ?string $comment = null): WorkflowTask
+    public function decideTask(WorkflowTask $task, ?User $actor, string $decision, ?string $comment = null): WorkflowTask
     {
         $normalized = strtolower($decision);
         if (! in_array($normalized, ['approved', 'rejected', 'acknowledged'], true)) {
@@ -85,17 +87,25 @@ class WorkflowService
         }
 
         return DB::transaction(function () use ($task, $actor, $normalized, $comment) {
+            $task = WorkflowTask::whereKey($task->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($task->status, ['pending'], true)) {
+                throw new \RuntimeException('This workflow task is no longer pending.');
+            }
+
             $task->forceFill([
                 'status' => $normalized,
                 'decision' => $normalized,
                 'comment' => $comment,
                 'decided_at' => now(),
+                'assignee_id' => $task->assignee_id ?: $actor?->id,
+                'assignee_email' => $task->assignee_email ?: $actor?->email,
             ])->save();
 
             $instance = $task->instance()->with('tasks', 'file')->firstOrFail();
             $file = $instance->file;
+            $actorLabel = $actor?->email ?? $task->assignee_email ?? 'unknown';
 
-            $this->audit->log("Workflow task '{$task->step_name}' {$normalized} by {$actor->email}", [
+            $this->audit->log("Workflow task '{$task->step_name}' {$normalized} by {$actorLabel}", [
                 'event_type' => 'workflow.task_decided',
                 'subject' => $file,
                 'file_id' => $instance->file_id,
@@ -104,6 +114,7 @@ class WorkflowService
                     'task_id' => $task->id,
                     'decision' => $normalized,
                     'comment' => $comment,
+                    'actor' => $actorLabel,
                 ],
             ]);
 
@@ -115,7 +126,7 @@ class WorkflowService
                 $instance->forceFill([
                     'status' => 'rejected',
                     'completed_at' => now(),
-                    'summary' => "Rejected at step {$task->step_order} ({$task->step_name}) by {$actor->email}.",
+                    'summary' => "Rejected at step {$task->step_order} ({$task->step_name}) by {$actorLabel}.",
                 ])->save();
 
                 if ($file) {
@@ -147,7 +158,7 @@ class WorkflowService
                     if ($file) {
                         $file->forceFill([
                             'approval_status' => ucfirst($finalStatus),
-                            'verified_by' => $actor->id,
+                            'verified_by' => $actor?->id,
                             'verified_at' => now(),
                         ])->save();
                     }

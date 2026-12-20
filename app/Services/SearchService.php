@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Models\File;
 use App\Models\Folder;
 use App\Models\User;
-use Carbon\Carbon;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 class SearchService
@@ -15,132 +15,128 @@ class SearchService
     }
 
     /**
-     * Permission-aware DMS search across folders and files.
-     *
-     * @param  array{
-     *   query?: ?string,
-     *   search_on?: string,
-     *   folder_id?: ?string,
-     *   uploader_id?: ?string,
-     *   extension?: ?string,
-     *   date_start?: ?string,
-     *   date_end?: ?string,
-     *   sort_by?: string,
-     *   sort_dir?: string,
-     * }  $filters
-     * @return array{folders: Collection, files: Collection, total: int}
+     * @return array{files:Collection,folders:Collection,total:int}
      */
-    public function search(User $user, array $filters = []): array
+    public function search(User $user, array $filters): array
     {
-        $queryText = trim((string) ($filters['query'] ?? ''));
-        $searchOn = (string) ($filters['search_on'] ?? 'all');
+        $query = trim((string) ($filters['query'] ?? ''));
+        $scope = (string) ($filters['search_on'] ?? 'all');
         $folderId = $filters['folder_id'] ?? null;
         $uploaderId = $filters['uploader_id'] ?? null;
-        $extension = isset($filters['extension']) ? strtolower(ltrim(trim((string) $filters['extension']), '.')) : null;
-        $dateStart = ! empty($filters['date_start']) ? Carbon::parse($filters['date_start'])->startOfDay() : null;
-        $dateEnd = ! empty($filters['date_end']) ? Carbon::parse($filters['date_end'])->endOfDay() : null;
-        $sortByInput = (string) ($filters['sort_by'] ?? 'created_at');
-        $sortBy = in_array($sortByInput, ['name', 'created_at', 'updated_at'], true)
-            ? $sortByInput
+        $extension = strtolower(trim((string) ($filters['extension'] ?? '')));
+        $dateStart = $filters['date_start'] ?? null;
+        $dateEnd = $filters['date_end'] ?? null;
+        $sortBy = in_array(($filters['sort_by'] ?? 'created_at'), ['name', 'created_at', 'updated_at'], true)
+            ? $filters['sort_by']
             : 'created_at';
         $sortDir = strtolower((string) ($filters['sort_dir'] ?? 'desc')) === 'asc' ? 'asc' : 'desc';
 
-        $folders = collect();
-        if (! in_array($searchOn, ['file_name', 'content', 'ocr'], true)) {
-            $folderQuery = Folder::query();
+        $filesQuery = File::query()->with(['attachment', 'folder', 'createdBy'])->whereNull('deleted_at');
+        $foldersQuery = Folder::query()->with(['createdBy'])->whereNull('deleted_at');
 
-            if ($queryText !== '') {
-                $folderQuery->where(function ($q) use ($queryText, $searchOn) {
-                    if ($searchOn === 'metadata') {
-                        $q->whereHas('metadatas', function ($mq) use ($queryText) {
-                            $mq->where('name', 'like', "%{$queryText}%")
-                                ->orWhere('value', 'like', "%{$queryText}%");
-                        });
-                    } elseif ($searchOn === 'notes') {
-                        $q->where('description', 'like', "%{$queryText}%");
-                    } elseif ($searchOn === 'folder_name') {
-                        $q->where('name', 'like', "%{$queryText}%");
-                    } else {
-                        $q->where('name', 'like', "%{$queryText}%")
-                            ->orWhere('description', 'like', "%{$queryText}%");
-                    }
-                });
-            }
+        $filesQuery = $this->permissions->filterVisibleFiles($filesQuery, $user);
+        $foldersQuery = $this->permissions->filterVisibleFolders($foldersQuery, $user);
 
-            if ($folderId) {
-                $folderQuery->where('parent_id', $folderId);
-            }
-            if ($uploaderId) {
-                $folderQuery->where('created_by', $uploaderId);
-            }
-            if ($dateStart && $dateEnd) {
-                $folderQuery->whereBetween('created_at', [$dateStart, $dateEnd]);
-            } elseif ($dateStart) {
-                $folderQuery->where('created_at', '>=', $dateStart);
-            } elseif ($dateEnd) {
-                $folderQuery->where('created_at', '<=', $dateEnd);
-            }
-
-            $folderQuery->orderBy($sortBy, $sortDir);
-            $folders = $this->permissions->filterVisibleFolders($folderQuery, $user)->get();
+        if ($folderId) {
+            $filesQuery->where('folder_id', $folderId);
+            $foldersQuery->where(function ($q) use ($folderId) {
+                $q->where('id', $folderId)->orWhere('parent_id', $folderId);
+            });
         }
 
+        if ($uploaderId) {
+            $filesQuery->where('created_by', $uploaderId);
+            $foldersQuery->where('created_by', $uploaderId);
+        }
+
+        if ($extension !== '') {
+            $filesQuery->whereHas('attachment', function ($q) use ($extension) {
+                $q->whereRaw('LOWER(file_type) = ?', [$extension]);
+            });
+        }
+
+        if ($dateStart) {
+            $filesQuery->whereDate('created_at', '>=', Carbon::parse($dateStart)->toDateString());
+            $foldersQuery->whereDate('created_at', '>=', Carbon::parse($dateStart)->toDateString());
+        }
+        if ($dateEnd) {
+            $filesQuery->whereDate('created_at', '<=', Carbon::parse($dateEnd)->toDateString());
+            $foldersQuery->whereDate('created_at', '<=', Carbon::parse($dateEnd)->toDateString());
+        }
+
+        $this->applyTextSearch($filesQuery, $foldersQuery, $query, $scope);
+
         $files = collect();
-        if ($searchOn !== 'folder_name') {
-            $fileQuery = File::with(['attachment', 'folder', 'createdBy']);
+        $folders = collect();
 
-            if ($queryText !== '') {
-                $fileQuery->where(function ($q) use ($queryText, $searchOn) {
-                    if ($searchOn === 'metadata') {
-                        $q->whereHas('metadatas', function ($mq) use ($queryText) {
-                            $mq->where('name', 'like', "%{$queryText}%")
-                                ->orWhere('value', 'like', "%{$queryText}%");
-                        });
-                    } elseif ($searchOn === 'notes') {
-                        $q->where('description', 'like', "%{$queryText}%");
-                    } elseif ($searchOn === 'ocr' || $searchOn === 'content') {
-                        $q->where('ocr_text', 'like', "%{$queryText}%");
-                    } elseif ($searchOn === 'file_name') {
-                        $q->where('name', 'like', "%{$queryText}%")
-                            ->orWhere('document_number', 'like', "%{$queryText}%");
-                    } else {
-                        $q->where('name', 'like', "%{$queryText}%")
-                            ->orWhere('document_number', 'like', "%{$queryText}%")
-                            ->orWhere('description', 'like', "%{$queryText}%")
-                            ->orWhere('ocr_text', 'like', "%{$queryText}%")
-                            ->orWhereHas('metadatas', function ($mq) use ($queryText) {
-                                $mq->where('name', 'like', "%{$queryText}%")
-                                    ->orWhere('value', 'like', "%{$queryText}%");
-                            });
-                    }
-                });
-            }
-
-            if ($folderId) {
-                $fileQuery->where('folder_id', $folderId);
-            }
-            if ($uploaderId) {
-                $fileQuery->where('created_by', $uploaderId);
-            }
-            if ($extension) {
-                $fileQuery->whereHas('attachment', fn ($aq) => $aq->where('file_type', $extension));
-            }
-            if ($dateStart && $dateEnd) {
-                $fileQuery->whereBetween('created_at', [$dateStart, $dateEnd]);
-            } elseif ($dateStart) {
-                $fileQuery->where('created_at', '>=', $dateStart);
-            } elseif ($dateEnd) {
-                $fileQuery->where('created_at', '<=', $dateEnd);
-            }
-
-            $fileQuery->orderBy($sortBy, $sortDir);
-            $files = $this->permissions->filterVisibleFiles($fileQuery, $user)->get();
+        if ($scope !== 'folder_name') {
+            $files = $filesQuery->orderBy($sortBy, $sortDir)->limit(100)->get();
+        }
+        if ($scope !== 'file_name' && $scope !== 'content' && $scope !== 'ocr') {
+            $folders = $foldersQuery->orderBy($sortBy, $sortDir)->limit(100)->get();
         }
 
         return [
-            'folders' => $folders,
             'files' => $files,
-            'total' => $folders->count() + $files->count(),
+            'folders' => $folders,
+            'total' => $files->count() + $folders->count(),
         ];
+    }
+
+    private function applyTextSearch($filesQuery, $foldersQuery, string $query, string $scope): void
+    {
+        if ($query === '') {
+            return;
+        }
+
+        $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $query) . '%';
+
+        $fileMatcher = function ($q) use ($like, $scope) {
+            $q->where(function ($inner) use ($like, $scope) {
+                if (in_array($scope, ['all', 'file_name'], true)) {
+                    $inner->orWhere('name', 'like', $like)->orWhere('description', 'like', $like);
+                }
+                if (in_array($scope, ['all', 'notes'], true)) {
+                    $inner->orWhere('description', 'like', $like);
+                }
+                if (in_array($scope, ['all', 'metadata'], true)) {
+                    $inner->orWhereHas('metadatas', function ($m) use ($like) {
+                        $m->where('name', 'like', $like)->orWhere('value', 'like', $like);
+                    });
+                }
+                if ($scope === 'content' || $scope === 'ocr') {
+                    // Best-effort fallback: searchable name/description/metadata until OCR indexing exists.
+                    $inner->orWhere('name', 'like', $like)
+                        ->orWhere('description', 'like', $like)
+                        ->orWhereHas('metadatas', function ($m) use ($like) {
+                            $m->where('name', 'like', $like)->orWhere('value', 'like', $like);
+                        });
+                }
+            });
+        };
+
+        $folderMatcher = function ($q) use ($like, $scope) {
+            $q->where(function ($inner) use ($like, $scope) {
+                if (in_array($scope, ['all', 'folder_name'], true)) {
+                    $inner->orWhere('name', 'like', $like)->orWhere('description', 'like', $like);
+                }
+                if ($scope === 'notes') {
+                    $inner->orWhere('description', 'like', $like);
+                }
+                if ($scope === 'metadata') {
+                    $inner->orWhereHas('metadatas', function ($m) use ($like) {
+                        $m->where('name', 'like', $like)->orWhere('value', 'like', $like);
+                    });
+                }
+                if ($scope === 'all') {
+                    $inner->orWhereHas('metadatas', function ($m) use ($like) {
+                        $m->where('name', 'like', $like)->orWhere('value', 'like', $like);
+                    });
+                }
+            });
+        };
+
+        $filesQuery->where($fileMatcher);
+        $foldersQuery->where($folderMatcher);
     }
 }

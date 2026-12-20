@@ -1,0 +1,1 @@
+@include('livewire.layouts.app')

@@ -148,55 +148,91 @@
 
                     {{-- <livewire:components.upload-files id="upload_files" :error="'upload_files'"> --}}
                     @if ($open_form_upload == 'Yes')
-
-                        <div class="dropzone" x-data="{ isUploading: false, progress: 0 }" x-on:livewire-upload-start="isUploading = true"
-                            x-on:livewire-upload-finish="isUploading = false"
+                        <div class="card border border-dashed border-primary bg-light-primary mb-6"
+                            x-data="{ isUploading: false, isDragging: false, progress: 0 }"
+                            x-on:livewire-upload-start="isUploading = true; progress = 0"
+                            x-on:livewire-upload-finish="isUploading = false; progress = 100"
                             x-on:livewire-upload-error="isUploading = false"
                             x-on:livewire-upload-progress="progress = $event.detail.progress">
+                            <div class="card-body py-8 px-6 text-center position-relative"
+                                :class="{ 'border border-2 border-primary rounded bg-white': isDragging }"
+                                x-on:dragover.prevent="isDragging = true"
+                                x-on:dragleave.prevent="isDragging = false"
+                                x-on:drop.prevent="isDragging = false; const input = $refs.fileInput; input.files = $event.dataTransfer.files; input.dispatchEvent(new Event('change', { bubbles: true }));">
 
-                            <input type="file" class="form-control" id="upload_files"
-                                wire:model.live="upload_files" multiple />
+                                <button type="button" wire:click="updateUploadFiles('No')"
+                                    class="btn btn-icon btn-sm btn-light position-absolute top-0 end-0 m-3"
+                                    title="Close upload panel">
+                                    <i class="ki-duotone ki-cross fs-2"><span class="path1"></span><span class="path2"></span></i>
+                                </button>
 
-                            <!-- Progress Bar -->
-                            <div x-show="isUploading">
-                                <progress max="100" x-bind:value="progress"></progress>
+                                <input type="file" id="upload_files" x-ref="fileInput"
+                                    class="d-none" wire:model.live="upload_files" multiple />
+
+                                <div class="mb-4">
+                                    <i class="ki-duotone ki-file-up fs-3x text-primary">
+                                        <span class="path1"></span>
+                                        <span class="path2"></span>
+                                    </i>
+                                </div>
+
+                                <h4 class="fs-5 fw-bold text-gray-900 mb-1">
+                                    Drag &amp; drop files here, or
+                                    <label for="upload_files" class="text-primary text-decoration-underline cursor-pointer mb-0">
+                                        browse from computer
+                                    </label>
+                                </h4>
+                                <div class="text-muted fs-7 mb-4">
+                                    Supports PDF, Word, Excel, PowerPoint, Images, TXT, CSV, ZIP &bull; Max 50 MB per file
+                                </div>
+
+                                <button type="button" x-on:click="$refs.fileInput.click()"
+                                    class="btn btn-sm btn-primary px-6"
+                                    x-bind:disabled="isUploading">
+                                    <i class="ki-solid ki-folder-up fs-4 me-1"></i> Select Files
+                                </button>
+
+                                <div x-show="isUploading" x-cloak class="mt-5 mx-auto" style="max-width: 420px;">
+                                    <div class="d-flex justify-content-between fs-7 fw-semibold text-gray-700 mb-1">
+                                        <span>Uploading...</span>
+                                        <span x-text="progress + '%'"></span>
+                                    </div>
+                                    <div class="progress h-8px">
+                                        <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary"
+                                            role="progressbar"
+                                            x-bind:style="'width: ' + progress + '%'"></div>
+                                    </div>
+                                </div>
+
+                                @error('upload_files.*')
+                                    <div class="alert alert-danger py-2 px-3 mt-4 mb-0 d-inline-block fs-7">
+                                        {{ $message }}
+                                    </div>
+                                @enderror
                             </div>
                         </div>
 
-                        @if ($upload_files)
-                            <div class="list-files mt-3">
-                                <div class="module-attachment-items d-flex flex-column gap-2">
-
-                                    @foreach ($uploaded_files as $upload_file)
-                                        @php
-                                            // $base = log($upload_file->getSize(), 1024);
-                                            // $suffixes = ['', 'Kb', 'Mb', 'Gb', 'Tb'];
-                                            // $upload_file_size =
-                                            //     round(pow(1024, $base - floor($base)), 2) .
-                                            //     ' ' .
-                                            //     $suffixes[floor($base)];
-                                            $upload_file_size = 12;
-                                        @endphp
-                                        <div>
-                                            <div
-                                                class="image position-relative d-flex gap-3 align-items-center bg-white rounded p-2 border border-1 w-100">
-
-                                                <div class="img-name">
-                                                    <a class="btn ms-auto" target="_blank"
-                                                        href="{{ route('file.index') . '?uuid=' . $upload_file->id }}">{{ $upload_file->name }}
-                                                        {{-- <div class="img-name">{{ $upload_file->getClientOriginalName() }} --}}
-                                                    </a>
-                                                </div>
-                                                <div class="img-size opacity-50">{{ $upload_file_size }}Kb</div>
-                                                <a class="btn ms-auto" target="_blank"
-                                                    href="{{ route('file.index') . '?uuid=' . $upload_file->id }}">
-                                                    <i class="fas fa-gear"></i>
-                                                </a>
-                                            </div>
+                        @if (!empty($uploaded_files))
+                            <div class="d-flex flex-column gap-2 mb-6">
+                                <div class="fs-7 fw-bold text-gray-600 text-uppercase">Uploaded in this session</div>
+                                @foreach ($uploaded_files as $uf)
+                                    <div class="d-flex align-items-center justify-content-between bg-white border rounded px-4 py-3">
+                                        <div class="d-flex align-items-center gap-3">
+                                            <i class="ki-duotone ki-check-circle fs-2 text-success">
+                                                <span class="path1"></span>
+                                                <span class="path2"></span>
+                                            </i>
+                                            <a href="{{ route('file.index', ['uuid' => $uf->id]) }}"
+                                                class="fw-semibold text-gray-800 text-hover-primary">
+                                                {{ $uf->name }}
+                                            </a>
                                         </div>
-                                    @endforeach
-
-                                </div>
+                                        <a href="{{ route('file.index', ['uuid' => $uf->id]) }}"
+                                            class="btn btn-sm btn-light-primary">
+                                            Open
+                                        </a>
+                                    </div>
+                                @endforeach
                             </div>
                         @endif
                     @endif
@@ -227,8 +263,8 @@
                             </select>
                             <button type="button" wire:click="bulkMove" class="btn btn-sm btn-light-primary">Move</button>
                             <button type="button" wire:click="bulkDownloadZip" class="btn btn-sm btn-light-info">Download ZIP</button>
-                            <button type="button" wire:click="bulkDelete"
-                                wire:confirm="Move selected items to recycle bin?"
+                            <button type="button"
+                                onclick="Swal.fire({ title: 'Move to Recycle Bin?', text: 'Selected items will be moved to the recycle bin.', icon: 'warning', showCancelButton: true, buttonsStyling: false, confirmButtonText: 'Yes, Delete', cancelButtonText: 'Cancel', customClass: { confirmButton: 'btn btn-danger me-3', cancelButton: 'btn btn-light' } }).then((result) => { if (result.isConfirmed) { @this.call('bulkDelete'); } })"
                                 class="btn btn-sm btn-light-danger">Delete</button>
                         </div>
                     @endif
@@ -295,6 +331,14 @@
                         </div>
                     @endif
 
+                    @if ($viewMode === 'grid' && $countData === 0)
+                        <div class="text-center py-15 text-muted">
+                            <div class="fs-5 fw-semibold">No items found.</div>
+                            <div class="fs-7">Start creating new folders or uploading a new file!</div>
+                        </div>
+                    @endif
+
+                    @if ($viewMode === 'list')
                     <table id="kt_file_manager_list" data-kt-filemanager-table="folders"
                         class="table align-middle table-row-dashed fs-6 gy-5">
                         <thead>
@@ -521,6 +565,7 @@
 
                         </tbody>
                     </table>
+                    @endif
                 </div>
             </div>
 

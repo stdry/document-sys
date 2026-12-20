@@ -6,60 +6,39 @@
             </div>
 
             <div class="card card-flush">
-                <div class="card-header pt-8">
+                <div class="card-header pt-7 border-0">
+                    <div class="card-toolbar flex-wrap gap-2">
+                        @if (empty($file->lock_status) || $file->lock_status == 0)
+                            <button data-bs-toggle="modal" data-bs-target="#kt_modal_lock" type="button"
+                                class="btn btn-sm btn-light-warning">
+                                <i class="fas fa-lock fs-5 me-1"></i>Lock File
+                            </button>
+                        @else
+                            <button wire:click="unlock_file"
+                                class="btn btn-sm btn-light-success">
+                                <i class="fas fa-unlock fs-5 me-1"></i>Unlock File
+                            </button>
+                        @endif
 
-                    <div class="card-toolbar">
-                        <div class="d-flex justify-content-end" data-kt-filemanager-table-toolbar="base">
-                            @if (empty($file->lock_status) || $file->lock_status == 0)
-                                <button data-bs-toggle="modal" data-bs-target="#kt_modal_lock" type="button"
-                                    class="btn btn-sm btn-primary me-3">
-                                    <i class="fas fa-lock fs-2"></i>Lock File
-                                </button>
-                            @else
-                                <button wire:click="unlock_file" {{-- href="{{ route('doc.unlock', ['id' => $file->id]) }}" --}}
-                                    class="btn btn-sm btn-primary me-3">
-                                    <i class="fas fa-unlock fs-2"></i>Unlock File
-                                </button>
-                            @endif
-                        </div>
-                        <div class="d-flex justify-content-end" data-kt-filemanager-table-toolbar="base">
-                            <button type="button" class="btn btn-sm btn-primary me-3" data-bs-toggle="modal"
-                                data-bs-target="#kt_modal_reminder">
-                                <i class="fas fa-bell fs-2">
-                                </i>Reminder</button>
-                        </div>
-                        <div class="d-flex justify-content-end" data-kt-filemanager-table-toolbar="base">
-                            <button type="button" class="btn btn-sm btn-primary me-3"
-                                wire:click="updateUploadFiles('Yes')" {{-- data-bs-toggle="modal"
-                                data-bs-target="#kt_modal_upload_new_version" --}}>
-                                <i class="ki-solid ki-file fs-2">
-                                </i>Upload new version</button>
-                        </div>
-                        <div class="d-flex justify-content-end" data-kt-filemanager-table-toolbar="base">
-                            <a href="{{ $link_file }}" {{-- wire:click="downloadZip" --}} type="button"
-                                class="btn btn-sm btn-primary me-3">
-                                <i class="ki-solid ki-archive fs-2">
-                                </i>Download Zip
-                            </a>
-                        </div>
+                        <button type="button" class="btn btn-sm btn-light-primary" data-bs-toggle="modal"
+                            data-bs-target="#kt_modal_reminder">
+                            <i class="fas fa-bell fs-5 me-1"></i>Reminder
+                        </button>
 
-                        <div class="d-flex justify-content-end" data-kt-filemanager-table-toolbar="base">
-                            <a href="{{ route('file.edit', ['uuid' => $file->id]) }}" type="button"
-                                class="btn btn-sm btn-primary me-3">
-                                <i class="ki-solid ki-gear fs-2">
-                                </i>Modify
-                            </a>
-                        </div>
+                        <button type="button" class="btn btn-sm btn-primary"
+                            wire:click="updateUploadFiles('Yes')">
+                            <i class="ki-solid ki-file-up fs-4 me-1"></i>Upload new version
+                        </button>
 
-                        <div class="d-flex justify-content-end align-items-center d-none"
-                            data-kt-filemanager-table-toolbar="selected">
-                            <div class="fw-bold me-5">
-                                <span class="me-2" data-kt-filemanager-table-select="selected_count"></span>Selected
-                            </div>
-                            <button type="button" class="btn btn-danger"
-                                data-kt-filemanager-table-select="delete_selected">Delete
-                                Selected</button>
-                        </div>
+                        <a href="{{ route('public.download.files', $file->id) }}"
+                            class="btn btn-sm btn-light-info">
+                            <i class="ki-solid ki-archive fs-4 me-1"></i>Download
+                        </a>
+
+                        <a href="{{ route('file.edit', ['uuid' => $file->id]) }}"
+                            class="btn btn-sm btn-light">
+                            <i class="ki-solid ki-gear fs-4 me-1"></i>Modify
+                        </a>
                     </div>
                 </div>
                 <div class="card-body">

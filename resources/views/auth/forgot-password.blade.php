@@ -1,25 +1,99 @@
-<x-guest-layout>
-    <div class="mb-4 text-sm text-gray-600 dark:text-gray-400">
-        {{ __('Forgot your password? No problem. Just let us know your email address and we will email you a password reset link that will allow you to choose a new one.') }}
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{{ config('app.name', 'Docsys') }} - Forgot Password</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="shortcut icon" href="{{ asset('metronic_8.2.6/media/logos/favicon.ico') }}" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,400,500,600,700" />
+    <link href="{{ asset('metronic_8.2.6/plugins/global/plugins.bundle.css') }}" rel="stylesheet" type="text/css" />
+    <link href="{{ asset('metronic_8.2.6/css/style.bundle.css') }}" rel="stylesheet" type="text/css" />
+</head>
+
+<body id="kt_body" class="app-blank bgi-size-cover bgi-attachment-fixed bgi-position-center">
+    <script>
+        var defaultThemeMode = "light";
+        var themeMode;
+        if (document.documentElement) {
+            if (document.documentElement.hasAttribute("data-bs-theme-mode")) {
+                themeMode = document.documentElement.getAttribute("data-bs-theme-mode");
+            } else {
+                if (localStorage.getItem("data-bs-theme") !== null) {
+                    themeMode = localStorage.getItem("data-bs-theme");
+                } else {
+                    themeMode = defaultThemeMode;
+                }
+            }
+            if (themeMode === "system") {
+                themeMode = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            }
+            document.documentElement.setAttribute("data-bs-theme", themeMode);
+        }
+    </script>
+
+    <div class="d-flex flex-column flex-root" id="kt_app_root">
+        <style>
+            body {
+                background-image: url('{{ asset('metronic_8.2.6/media/auth/bg10.jpeg') }}');
+            }
+
+            [data-bs-theme="dark"] body {
+                background-image: url('{{ asset('metronic_8.2.6/media/auth/bg10-dark.jpeg') }}');
+            }
+        </style>
+
+        <div class="d-flex flex-column flex-lg-row flex-column-fluid">
+            <div class="d-flex flex-lg-row-fluid">
+                <div class="d-flex flex-column flex-center pb-0 pb-lg-10 p-10 w-100">
+                    <img class="theme-light-show mx-auto mw-100 w-150px w-lg-300px mb-10 mb-lg-20"
+                        src="{{ asset('metronic_8.2.6/media/auth/agency.png') }}" alt="" />
+                    <img class="theme-dark-show mx-auto mw-100 w-150px w-lg-300px mb-10 mb-lg-20"
+                        src="{{ asset('metronic_8.2.6/media/auth/agency-dark.png') }}" alt="" />
+                    <h1 class="text-gray-800 fs-2qx fw-bold text-center mb-7">{{ config('app.name', 'Docsys') }}</h1>
+                    <div class="text-gray-600 fs-base text-center fw-semibold">Document Management System</div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-column-fluid flex-lg-row-auto justify-content-center justify-content-lg-end p-12">
+                <div class="bg-body d-flex flex-column flex-center rounded-4 w-md-600px p-10">
+                    <div class="d-flex flex-center flex-column align-items-stretch h-lg-100 w-md-400px">
+                        <div class="d-flex flex-center flex-column flex-column-fluid pb-15 pb-lg-20">
+                            <form class="form w-100" method="POST" action="{{ route('password.email') }}">
+                                @csrf
+                                <div class="text-center mb-10">
+                                    <h1 class="text-gray-900 fw-bolder mb-3">Forgot Password?</h1>
+                                    <div class="text-gray-500 fw-semibold fs-6">
+                                        Enter your email and we'll send you a password reset link.
+                                    </div>
+                                </div>
+
+                                <x-auth-session-status class="mb-4" :status="session('status')" />
+
+                                <div class="fv-row mb-8">
+                                    <label class="form-label fw-semibold text-gray-900">Email</label>
+                                    <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus
+                                        class="form-control bg-transparent" placeholder="Enter your email" />
+                                    <x-input-error :messages="$errors->get('email')" class="mt-2" />
+                                </div>
+
+                                <div class="d-flex flex-wrap justify-content-center gap-3 pb-lg-0">
+                                    <button type="submit" class="btn btn-primary">
+                                        <span class="indicator-label">Email Password Reset Link</span>
+                                    </button>
+                                    <a href="{{ route('login') }}" class="btn btn-light">Back to Login</a>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <!-- Session Status -->
-    <x-auth-session-status class="mb-4" :status="session('status')" />
+    <script src="{{ asset('metronic_8.2.6/plugins/global/plugins.bundle.js') }}"></script>
+    <script src="{{ asset('metronic_8.2.6/js/scripts.bundle.js') }}"></script>
+</body>
 
-    <form method="POST" action="{{ route('password.email') }}">
-        @csrf
-
-        <!-- Email Address -->
-        <div>
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
-        </div>
-
-        <div class="flex items-center justify-end mt-4">
-            <x-primary-button>
-                {{ __('Email Password Reset Link') }}
-            </x-primary-button>
-        </div>
-    </form>
-</x-guest-layout>
+</html>

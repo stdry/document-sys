@@ -133,6 +133,21 @@ class File extends Model
             ->orderByDesc('created_at');
     }
 
+    public function shares()
+    {
+        return $this->hasMany(FileShare::class, 'file_id', 'id');
+    }
+
+    public function workflowInstances()
+    {
+        return $this->hasMany(WorkflowInstance::class, 'file_id', 'id')->latest();
+    }
+
+    public function latestWorkflowInstance()
+    {
+        return $this->hasOne(WorkflowInstance::class, 'file_id', 'id')->latestOfMany();
+    }
+
     // public function related_documents()
     // {
     //     return $this->hasMany(RelatedDocument::class, 'parent_id', 'id')

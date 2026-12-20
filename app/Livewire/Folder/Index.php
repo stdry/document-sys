@@ -336,6 +336,7 @@ class Index extends Component
             }
             DB::commit();
             $this->upload_files = [];
+            $this->open_form_upload = 'No';
             $this->loadItems();
             session()->flash('success', 'Files uploaded successfully.');
         } catch (\Throwable $e) {

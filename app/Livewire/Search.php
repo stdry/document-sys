@@ -17,7 +17,7 @@ class Search extends Component
 {
     use WithFileUploads, LivewireAlert;
 
-    #[Url]
+    #[Url(as: 'q')]
     public $query;
 
     public $all_folders, $all_users = [], $folders, $files, $count = 0, $limit = 20, $perPage = 20;
@@ -61,6 +61,13 @@ class Search extends Component
     public function advancedSearch()
     {
         $this->advanced_search = ! $this->advanced_search;
+    }
+
+    public function resetFilters(): void
+    {
+        $this->reset(['filter_folder', 'filter_uploader', 'filter_extension', 'filter_date_start', 'filter_date_end']);
+        $this->search_on = 'all';
+        $this->setTables();
     }
 
     public function loadMore(): void

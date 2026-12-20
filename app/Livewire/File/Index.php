@@ -292,21 +292,28 @@ class Index extends Component
             $shareService = app(ShareService::class);
             $audit = app(AuditService::class);
 
+            $invitedEmails = array_values(array_filter($invitedEmails, fn ($e) => filter_var($e, FILTER_VALIDATE_EMAIL)));
+            if (empty($invitedEmails)) {
+                throw new \RuntimeException('No valid email address found.');
+            }
+
             if (! empty($invitedEmails)) {
                 DB::beginTransaction();
                 foreach ($invitedEmails as $email) {
-                    if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                        continue;
-                    }
 
                     $share = new FileShare();
                     $share->file_id = $this->file->id;
                     $share->token = $shareService->generateToken();
-                    $share->created_by = Auth::id();
                     $share->email = strtolower($email);
-                    $share->user_group_id = $groupId;
                     $share->role = $this->share_by_email_role;
                     $share->expires_at = $this->share_by_email_expires_at ? Carbon::parse($this->share_by_email_expires_at) : null;
+                    // Optional columns (present in hardened schema)
+                    if (\Schema::hasColumn($share->getTable(), 'created_by')) {
+                        $share->created_by = Auth::id();
+                    }
+                    if (\Schema::hasColumn($share->getTable(), 'user_group_id')) {
+                        $share->user_group_id = $groupId;
+                    }
                     $share->save();
 
                     $data = [
@@ -381,6 +388,7 @@ class Index extends Component
                 $this->share_by_link_token = null;
             }
             DB::commit();
+            session()->flash('success', $this->share_by_link ? 'Public link updated.' : 'Public link revoked.');
         } catch (\Throwable $th) {
             DB::rollBack();
             session()->flash('error', $th->getMessage());

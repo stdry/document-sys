@@ -77,34 +77,40 @@
 
                                 <div class="text-center mb-11">
                                     <h1 class="text-gray-900 fw-bolder mb-3">Sign In</h1>
-                                    <div class="text-gray-500 fw-semibold fs-6">Your Social Campaigns</div>
+                                    <div class="text-gray-500 fw-semibold fs-6">Document System</div>
                                 </div>
+                                <x-auth-session-status class="mb-4" :status="session('status')" />
+
+                                @if ($errors->any() && ! $errors->has('email') && ! $errors->has('password'))
+                                    <div class="alert alert-danger d-flex align-items-center p-5 mb-6">
+                                        <div class="fw-semibold">{{ $errors->first() }}</div>
+                                    </div>
+                                @endif
+
                                 <div class="fv-row mb-8">
-                                    <x-text-input id="email" class="form-control bg-transparent" type="email"
-                                        name="email" :value="old('email')" required autofocus autocomplete="username" />
-                                    <x-input-error :messages="$errors->get('email')" class="mt-2" />
+                                    <label class="form-label fw-semibold text-gray-900">Email</label>
+                                    <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"
+                                        class="form-control bg-transparent @error('email') is-invalid @enderror"
+                                        placeholder="Enter your email" />
+                                    <x-input-error :messages="$errors->get('email')" />
                                 </div>
                                 <div class="fv-row mb-3">
-                                    <x-text-input id="password" class="form-control bg-transparent" type="password"
-                                        name="password" required autocomplete="current-password" />
-                                    <x-input-error :messages="$errors->get('password')" class="mt-2" />
+                                    <label class="form-label fw-semibold text-gray-900">Password</label>
+                                    <input id="password" type="password" name="password" required autocomplete="current-password"
+                                        class="form-control bg-transparent @error('password') is-invalid @enderror"
+                                        placeholder="Enter your password" />
+                                    <x-input-error :messages="$errors->get('password')" />
                                 </div>
                                 <div class="d-flex flex-stack flex-wrap gap-3 fs-base fw-semibold mb-8">
                                     <div></div>
-                                    <a href="authentication/layouts/overlay/reset-password.html"
-                                        class="link-primary">Forgot Password ?</a>
+                                    @if (Route::has('password.request'))
+                                        <a href="{{ route('password.request') }}" class="link-primary">Forgot Password ?</a>
+                                    @endif
                                 </div>
                                 <div class="d-grid mb-10">
-
-                                    @if (Route::has('password.request'))
-                                        <a class="underline text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-gray-800"
-                                            href="{{ route('password.request') }}">
-                                            {{ __('Forgot your password?') }}
-                                        </a>
-                                    @endif
-                                    <x-primary-button class="btn btn-primary">
-                                        {{ __('Log in') }}
-                                    </x-primary-button>
+                                    <button type="submit" class="btn btn-primary">
+                                        <span class="indicator-label">Sign In</span>
+                                    </button>
                                 </div>
                                 {{-- <div class="text-gray-500 text-center fw-semibold fs-6">Not a Member yet?
                                     <a href="authentication/layouts/overlay/sign-up.html" class="link-primary">Sign
@@ -123,7 +129,6 @@
     </script>
     <script src="{{ asset('metronic_8.2.6/plugins/global/plugins.bundle.js') }}"></script>
     <script src="{{ asset('metronic_8.2.6/js/scripts.bundle.js') }}"></script>
-    <script src="{{ asset('metronic_8.2.6/js/custom/authentication/sign-in/general.js') }}"></script>
 </body>
 
 </html>

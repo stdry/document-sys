@@ -42,7 +42,8 @@ var KTFileManagerList = function () {
                     s()
                 }), 50)
             }))
-        })), n.addEventListener("click", (function () {
+        }));
+        if (n) n.addEventListener("click", (function () {
             Swal.fire({
                 text: "Are you sure you want to delete selected files or folders?", icon: "warning", showCancelButton: !0, buttonsStyling: !1, confirmButtonText: "Yes, delete!", cancelButtonText: "No, cancel", customClass: {
                     confirmButton: "btn fw-bold btn-danger", cancelButton: "btn fw-bold btn-active-light-primary"
@@ -66,7 +67,8 @@ var KTFileManagerList = function () {
             }))
         }))
     }, s = () => {
-        const e = document.querySelector('[data-kt-filemanager-table-toolbar="base"]'), o = document.querySelector('[data-kt-filemanager-table-toolbar="selected"]'), n = document.querySelector('[data-kt-filemanager-table-select="selected_count"]'), r = t.querySelectorAll('tbody [type="checkbox"]');
+        const e = document.querySelector('[data-kt-filemanager-table-toolbar="base"]'), o = document.querySelector('[data-kt-filemanager-table-toolbar="selected"]'), n = document.querySelector('[data-kt-filemanager-table-select="selected_count"]'), r = t ? t.querySelectorAll('tbody [type="checkbox"]') : [];
+        if (!e || !o || !n) return;
 
         let a = !1, l = 0;
 
@@ -256,7 +258,9 @@ var KTFileManagerList = function () {
                 // }))
             })), (() => {
                 const e = "#kt_modal_upload_dropzone", t = document.querySelector(e);
+                if (!t) return;
                 var o = t.querySelector(".dropzone-item");
+                if (!o) return;
                 o.id = "";
                 var n = o.parentNode.innerHTML;
                 o.parentNode.removeChild(o);
@@ -280,7 +284,10 @@ var KTFileManagerList = function () {
                             e.querySelector(".progress-bar").style.opacity = "0", e.querySelector(".progress").style.opacity = "0", e.querySelector(".dropzone-start").style.opacity = "0"
                         }))
                     }), 300)
-                })), t.querySelector(".dropzone-upload").addEventListener("click", (function () {
+                }));
+                const uploadBtn = t.querySelector(".dropzone-upload");
+                const removeAllBtn = t.querySelector(".dropzone-remove-all");
+                if (uploadBtn) uploadBtn.addEventListener("click", (function () {
                     r.files.forEach((e => {
                         const t = e.previewElement.querySelector(".progress-bar");
                         t.style.opacity = "1";
@@ -288,7 +295,8 @@ var KTFileManagerList = function () {
                             o >= 100 ? (r.emit("success", e), r.emit("complete", e), clearInterval(n)) : (o++, t.style.width = o + "%")
                         }), 20)
                     }))
-                })), t.querySelector(".dropzone-remove-all").addEventListener("click", (function () {
+                }));
+                if (removeAllBtn) removeAllBtn.addEventListener("click", (function () {
                     Swal.fire({
                         text: "Are you sure you would like to remove all files?", icon: "warning", showCancelButton: !0, buttonsStyling: !1, confirmButtonText: "Yes, remove it!", cancelButtonText: "No, return", customClass: {
                             confirmButton: "btn btn-primary", cancelButton: "btn btn-active-light"
@@ -308,7 +316,12 @@ var KTFileManagerList = function () {
                     r.files.length < 1 && (t.querySelector(".dropzone-upload").style.display = "none", t.querySelector(".dropzone-remove-all").style.display = "none")
                 }))
             })(), m(), d(), (() => {
-                const e = document.querySelector("#kt_modal_move_to_folder"), t = e.querySelector("#kt_modal_move_to_folder_form"), o = t.querySelector("#kt_modal_move_to_folder_submit"), n = new bootstrap.Modal(e);
+                const e = document.querySelector("#kt_modal_move_to_folder");
+                if (!e) return;
+                const t = e.querySelector("#kt_modal_move_to_folder_form");
+                if (!t) return;
+                const o = t.querySelector("#kt_modal_move_to_folder_submit"), n = new bootstrap.Modal(e);
+                if (!o) return;
                 var r = FormValidation.formValidation(t, {
                     fields: {
                         move_to_folder: {

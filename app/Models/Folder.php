@@ -52,6 +52,11 @@ class Folder extends Model
         return $this->belongsTo(self::class, 'parent_id');
     }
 
+    public function createdBy()
+    {
+        return $this->belongsTo(User::class, 'created_by', 'id');
+    }
+
     /**
      * Walk parent_id chain instead of using PostgreSQL ltree `@>` operator on varchar path.
      * Returns [self, parent, grandparent, ..., root].

@@ -64,31 +64,35 @@
 
                     @if ($advanced_search)
                         <div>
-                            <div class="separator separator-dashed mt-9 mb-6"></div>
-                            <div class="row g-8 mb-8">
-                                <div class="col-xxl-12">
+                            <div class="separator separator-dashed mt-7 mb-6"></div>
+                            <div class="row g-5">
+                                <div class="col-md-4">
                                     <label class="fs-6 form-label fw-bold text-gray-900">Folder</label>
-                                    <select wire:model.live="filter_folder" class="form-select form-select-solid"
-                                        data-placeholder="Select Folder" data-hide-search="true">
-                                        <option value="">Select Folder</option>
+                                    <select wire:model="filter_folder" class="form-select form-select-solid">
+                                        <option value="">All Folders</option>
                                         @foreach ($all_folders as $fda)
                                             <option value="{{ $fda->id }}">{{ $fda->name }}</option>
                                         @endforeach
                                     </select>
-                                    <div class="row g-8">
-                                        <div class="col-lg-6">
-                                            <label class="fs-6 form-label fw-bold text-gray-900">Date start</label>
-                                            <input wire:model.live="filter_date_start" type="date"
-                                                class="form-control form-control-solid border-0" />
-                                        </div>
-
-                                        <div class="col-lg-6">
-                                            <label class="fs-6 form-label fw-bold text-gray-900">Date End</label>
-                                            <input wire:model.live="filter_date_end" type="date"
-                                                class="form-control form-control-solid border-0" />
-                                        </div>
-                                    </div>
                                 </div>
+                                <div class="col-md-4">
+                                    <label class="fs-6 form-label fw-bold text-gray-900">Date Start</label>
+                                    <input wire:model="filter_date_start" type="date"
+                                        class="form-control form-control-solid" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="fs-6 form-label fw-bold text-gray-900">Date End</label>
+                                    <input wire:model="filter_date_end" type="date"
+                                        class="form-control form-control-solid" />
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-end gap-2 mt-6">
+                                <button type="button" wire:click="resetFilters" class="btn btn-light">
+                                    Reset
+                                </button>
+                                <button type="button" wire:click="setTables" class="btn btn-primary">
+                                    Apply Filters
+                                </button>
                             </div>
                         </div>
                     @endif
@@ -96,66 +100,19 @@
                 </div>
             </div>
 
-            <div class="d-flex flex-wrap flex-stack pb-7">
-                <div class="d-flex flex-wrap align-items-center my-1">
-                    <h3 class="fw-bold me-5 my-1">{{ $count }} Items Found
-                    </h3>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-4 pb-5">
+                <div class="d-flex align-items-center">
+                    <h3 class="fw-bold mb-0">{{ $count }} Items Found</h3>
                 </div>
 
-                <div class="d-flex flex-wrap my-1">
-
-                    <div class="d-flex my-0">
-
-                        <div class="d-flex flex-column flex-wrap fw-semibold mt-5">
-                            <label class="form-check form-check-sm form-check-custom form-check-solid mb-3 me-5">
-                                <input class="form-check-input" type="radio" wire:model.live="search_on"
-                                    value="all" checked="checked">
-                                <span class="form-check-label text-gray-600">All</span>
-                            </label>
-                        </div>
-                        <div class="d-flex flex-column flex-wrap fw-semibold mt-5">
-                            <label class="form-check form-check-sm form-check-custom form-check-solid mb-3 me-5">
-                                <input class="form-check-input" type="radio" wire:model.live="search_on"
-                                    value="file_name">
-                                <span class="form-check-label text-gray-600">File name</span>
-                            </label>
-                        </div>
-                        <div class="d-flex flex-column flex-wrap fw-semibold mt-5">
-                            <label class="form-check form-check-sm form-check-custom form-check-solid mb-3">
-                                <input class="form-check-input" type="radio" wire:model.live="search_on"
-                                    value="folder_name">
-                                <span class="form-check-label text-gray-600">Folder name</span>
-                            </label>
-                        </div>
-                        <div class="d-flex flex-column flex-wrap fw-semibold mt-5">
-                            <label class="form-check form-check-sm form-check-custom form-check-solid">
-                                <input class="form-check-input" type="radio" wire:model.live="search_on"
-                                    value="metadata">
-                                <span class="form-check-label text-gray-600">Metadata</span>
-                            </label>
-                        </div>
-                        <div class="d-flex flex-column flex-wrap fw-semibold mt-5">
-                            <label class="form-check form-check-sm form-check-custom form-check-solid">
-                                <input class="form-check-input" type="radio" wire:model.live="search_on"
-                                    value="content">
-                                <span class="form-check-label text-gray-600">Content</span>
-                            </label>
-                        </div>
-                        <div class="d-flex flex-column flex-wrap fw-semibold mt-5">
-                            <label class="form-check form-check-sm form-check-custom form-check-solid">
-                                <input class="form-check-input" type="radio" wire:model.live="search_on"
-                                    value="ocr">
-                                <span class="form-check-label text-gray-600">OCR</span>
-                            </label>
-                        </div>
-                        <div class="d-flex flex-column flex-wrap fw-semibold mt-5">
-                            <label class="form-check form-check-sm form-check-custom form-check-solid">
-                                <input class="form-check-input" type="radio" wire:model.live="search_on"
-                                    value="notes">
-                                <span class="form-check-label text-gray-600">Notes</span>
-                            </label>
-                        </div>
-                    </div>
+                <div class="d-flex flex-wrap align-items-center gap-4">
+                    @foreach (['all' => 'All', 'file_name' => 'File name', 'folder_name' => 'Folder name', 'metadata' => 'Metadata', 'content' => 'Content', 'ocr' => 'OCR', 'notes' => 'Notes'] as $val => $label)
+                        <label class="form-check form-check-sm form-check-custom form-check-solid cursor-pointer mb-0">
+                            <input class="form-check-input" type="radio" wire:model.live="search_on"
+                                value="{{ $val }}">
+                            <span class="form-check-label text-gray-700 fw-semibold ms-2">{{ $label }}</span>
+                        </label>
+                    @endforeach
                 </div>
             </div>
 
@@ -165,24 +122,29 @@
                         <div class="table-responsive">
                             <table class="table align-middle table-row-dashed fs-6 gy-5">
                                 <thead>
-                                    <tr class="text-start text-gray-500 fw-bold fs-7 text-uppercase gs-0">
-                                        <th class="min-w-250px">Name<select wire:model.live="sort_by_name"
-                                                data-hide-search="true" data-placeholder="Filter"
-                                                class="form-select form-select-sm form-select-solid w-150px me-5">
-                                                <option value="ASC">ASC</option>
-                                                <option value="DESC">DESC</option>
-                                            </select></th>
-
-                                        <th class="min-w-10px"></th>
-                                        <th class="min-w-125px">Date
-                                            <select wire:model.live="sort_by_date" data-hide-search="true"
-                                                class="form-select form-select-sm form-select-solid w-150px me-5">
-                                                <option value="ASC">ASC</option>
-                                                <option value="DESC">DESC</option>
-                                            </select>
+                                    <tr class="text-start text-gray-500 fw-bold fs-7 text-uppercase gs-0 align-middle">
+                                        <th class="min-w-250px">
+                                            <div class="d-flex align-items-center gap-3">
+                                                <span>Name</span>
+                                                <select wire:model.live="sort_by_name"
+                                                    class="form-select form-select-sm form-select-solid w-100px">
+                                                    <option value="ASC">ASC</option>
+                                                    <option value="DESC">DESC</option>
+                                                </select>
+                                            </div>
+                                        </th>
+                                        <th class="min-w-100px">Type</th>
+                                        <th class="min-w-160px">
+                                            <div class="d-flex align-items-center gap-3">
+                                                <span>Date</span>
+                                                <select wire:model.live="sort_by_date"
+                                                    class="form-select form-select-sm form-select-solid w-100px">
+                                                    <option value="ASC">ASC</option>
+                                                    <option value="DESC">DESC</option>
+                                                </select>
+                                            </div>
                                         </th>
                                         <th class="min-w-125px">Last Modified</th>
-                                        {{-- <th class="w-125px"></th> --}}
                                     </tr>
                                 </thead>
 
