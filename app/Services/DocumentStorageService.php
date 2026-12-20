@@ -103,12 +103,14 @@ class DocumentStorageService
         }
         $file = ltrim((string) $attachment->file, '/');
         $candidates = [
+            Storage::disk('public')->path($file),
             storage_path('app/public/' . $file),
             storage_path('app/' . $file),
         ];
         $base = basename($file);
         $dir = trim((string) $attachment->path, '/');
         if ($dir !== '') {
+            $candidates[] = Storage::disk('public')->path($dir . '/' . $base);
             $candidates[] = storage_path('app/public/' . $dir . '/' . $base);
         }
         foreach ($candidates as $candidate) {

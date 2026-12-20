@@ -499,8 +499,13 @@
                         </i>
                     </div>
                 </div>
-                <div class="modal-body pt-10 pb-15 px-lg-17">
-                    <iframe src="https://ez6vldcu.simplexpdf.com/editor?open={{ $link_file }}" style="width: 100%; height:1000px"  frameborder="0"></iframe>
+                <div class="modal-body pt-4 pb-6 px-lg-10">
+                    <x-pdf-viewer
+                        :url="$link_file"
+                        :download-url="route('public.download.files', $file->id)"
+                        :can-download="true"
+                        :title="$file->name"
+                    />
                 </div>
 
                 <div class="modal-footer flex-center">
@@ -557,17 +562,14 @@
                                             {{-- <textarea list="browsers" wire:model="invited_emails" list="browsers" type="text"
                                                 class="form-control form-control-solid"></textarea> --}}
 
-                                            <input type="text" wire:model="invited_emails" list="browsers"
+                                            <input type="text" wire:model="invited_emails"
+                                                id="invited_emails"
+                                                placeholder="user@example.com, other@example.com"
                                                 class="form-control form-control-solid"
                                                 {{ $share_by_email_group ? 'disabled' : '' }} />
-
-                                            <datalist id="browsers">
-                                                <option value="Internet Explorer">
-                                                <option value="Firefox">
-                                                <option value="Google Chrome">
-                                                <option value="Opera">
-                                                <option value="Safari">
-                                            </datalist>
+                                            @error('invited_emails')
+                                                <div class="text-danger fs-7 mt-1">{{ $message }}</div>
+                                            @enderror
                                         </div>
 
                                     </div>
@@ -575,11 +577,15 @@
                                         <div class="col-md-6">
                                             <select wire:model="share_by_email_role" id="share_by_email_role"
                                                 class="form-select form-select-solid" required>
-                                                <option>Role</option>
+                                                <option value="">Select role</option>
                                                 <option value="Preview">Preview</option>
+                                                <option value="Download">Download</option>
                                                 <option value="Viewer">Viewer</option>
                                                 <option value="Editor">Editor</option>
                                             </select>
+                                            @error('share_by_email_role')
+                                                <div class="text-danger fs-7 mt-1">{{ $message }}</div>
+                                            @enderror
                                         </div>
                                         <div class="col-md-6">
                                             <select wire:model.live="share_by_email_group" name="user_group"
@@ -654,21 +660,22 @@
                                     @endif
                                 </div>
                             </div>
-                            @if ($share_by_link)
-                                <div class="d-flex mt-5">
-                                    <div class="col-md-8">
-                                        <input id="kt_share_earn_link_input" type="text"
-                                            class="form-control form-control-solid me-3 flex-grow-1" name="search"
-                                            value="{{ route('public.share.files', $share_by_link_id) }}" />
-                                        <button id="kt_share_earn_link_copy_button"
+                            @if ($share_by_link && ($share_by_link_token || $share_by_link_id))
+                                @php($publicShareUrl = route('public.share.files', $share_by_link_token ?: $share_by_link_id))
+                                <div class="row g-3 mt-5 align-items-center">
+                                    <div class="col-md-8 d-flex gap-2">
+                                        <input id="kt_share_earn_link_input" type="text" readonly
+                                            class="form-control form-control-solid flex-grow-1"
+                                            value="{{ $publicShareUrl }}" />
+                                        <button type="button" id="kt_share_earn_link_copy_button"
                                             class="btn btn-light fw-bold flex-shrink-0"
-                                            data-clipboard-target="#kt_share_earn_link_input">Copy Link</button>
+                                            onclick="navigator.clipboard?.writeText(document.getElementById('kt_share_earn_link_input').value); this.textContent='Copied!'; setTimeout(() => this.textContent='Copy Link', 1500);">Copy Link</button>
                                     </div>
                                     <div class="col-md-4">
                                         <select wire:model.live="share_by_link_role" id="share_by_link_role"
                                             class="form-select form-select-solid" required>
-                                            <option value="Download">Download</option>
                                             <option value="Preview">Preview</option>
+                                            <option value="Download">Download</option>
                                         </select>
                                     </div>
                                 </div>

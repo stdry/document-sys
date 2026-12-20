@@ -55,17 +55,16 @@
                                                     style="color:#181C32; font-size: 28px; font-weight:700; line-height:1.4; margin-bottom:24px">
                                                     Hello, sender share you a document:
                                                 </p>
-                                                <p style="margin-bottom:2px; color:#3F4254; line-height:1.6">Lots of
-                                                    people make mistakes while creating paragraphs. Some writers just
-                                                    put whitespace in their text in random places for aesthetic purposes
-                                                    but don’t think about the coherence and structure of the text. In
-                                                    many cases, the coherence within paragraphs and between paragraphs
-                                                    remains unclear. These kinds of mistakes can mess up the structure
-                                                    of your articles.</p>
+                                                <p style="margin-bottom:2px; color:#3F4254; line-height:1.6">
+                                                    {{ $data['body'] ?? 'A document has been shared with you on ' . config('app.name', 'Docsys') . '.' }}
+                                                    @if (!empty($data['role']))
+                                                        <br><strong>Access role:</strong> {{ $data['role'] }}
+                                                    @endif
+                                                </p>
                                             </div>
                                         </div>
 
-                                        <a href="{{ route('public.download.files', $data['share_id']) }}"
+                                        <a href="{{ $data['link'] ?? route('public.share.files', $data['share_id']) }}"
                                             target="_blank"
                                             style="background-color:#50cd89; margin-bottom: 70px; border-radius:6px;display:inline-block; margin-left:0px; padding:11px 19px; color: #FFFFFF; font-size: 14px; font-weight:500; font-family:Arial,Helvetica,sans-serif;">
                                             View {{ $data['file_name'] }}
@@ -89,7 +88,7 @@
                                 <tr>
                                     <td align="center" valign="center"
                                         style="font-size: 13px; padding:0 15px; text-align:center; font-weight: 500; color: #A1A5B7;font-family:Arial,Helvetica,sans-serif">
-                                        <p>&copy; Copyright {{ config('app.name', 'Laravel') }}.
+                                        <p>&copy; Copyright {{ config('app.name', 'Docsys') }}.
                                             {{-- <a href="https://docsys.com" rel="noopener" target="_blank"
                                                 style="font-weight: 600;font-family:Arial,Helvetica,sans-serif">Unsubscribe</a>&nbsp;
                                             from newsletter. --}}

@@ -13,10 +13,15 @@ class File extends Model
 
     public $fillable = [
         'name',
+        'document_number',
         'folder_id',
         'current_attachment_id',
         'description',
         'status',
+        'ocr_status',
+        'ocr_text',
+        'ocr_indexed_at',
+        'ocr_error',
         'lock_status',
         'locked_by',
         'locked_at',

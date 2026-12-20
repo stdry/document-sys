@@ -41,14 +41,35 @@ class ConvertPreviewJob implements ShouldQueue
             return;
         }
 
-        $secret = config('services.convertapi.secret');
-        if (! $secret) {
-            return;
-        }
-
         $dir = dirname($target);
         if (! is_dir($dir)) {
             mkdir($dir, 0755, true);
+        }
+
+        // 1. Prefer free, self-hosted LibreOffice headless when available.
+        $soffice = $previewService->findLibreOfficeBinary();
+        if ($soffice) {
+            $cmd = escapeshellcmd($soffice)
+                . ' --headless --convert-to pdf --outdir '
+                . escapeshellarg($dir)
+                . ' '
+                . escapeshellarg($source)
+                . ' 2>&1';
+            @exec($cmd, $output, $exitCode);
+
+            $generated = $dir . '/' . pathinfo($source, PATHINFO_FILENAME) . '.pdf';
+            if ($exitCode === 0 && is_file($generated)) {
+                if ($generated !== $target) {
+                    @rename($generated, $target);
+                }
+                return;
+            }
+        }
+
+        // 2. Fallback to ConvertAPI if configured.
+        $secret = config('services.convertapi.secret');
+        if (! $secret) {
+            return;
         }
 
         ConvertApi::setApiCredentials($secret);

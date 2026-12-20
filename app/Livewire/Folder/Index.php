@@ -2,16 +2,20 @@
 
 namespace App\Livewire\Folder;
 
+use App\Mail\ShareFile;
 use App\Models\File;
+use App\Models\FileShare;
 use App\Models\Folder;
 use App\Models\UserGroup;
 use App\Services\AuditService;
 use App\Services\DocumentStorageService;
 use App\Services\PermissionService;
+use App\Services\ShareService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Request;
 use Illuminate\Validation\Rule;
 use Jantinnerezo\LivewireAlert\LivewireAlert;
@@ -48,6 +52,18 @@ class Index extends Component
 
     public $user_groups, $approval_group, $resolution_status, $approval_resolution, $approval_invited_emails;
     public $retention_status = 'Active', $retention_date_end, $retention_action = 'Move to Recycle Bin';
+
+    // Share modal state
+    public ?string $share_file_id = null;
+    public string $share_file_name = '';
+    public string $share_invited_emails = '';
+    public string $share_by_email_role = 'Preview';
+    public ?string $share_by_email_expires_at = null;
+    public bool $share_by_link = false;
+    public ?string $share_by_link_id = null;
+    public ?string $share_by_link_token = null;
+    public string $share_by_link_role = 'Preview';
+    public ?string $share_by_link_expires_at = null;
 
     public $folder_name, $curent_link;
 
@@ -114,6 +130,161 @@ class Index extends Component
         $this->loadItems();
     }
 
+    public function setModalFolderId(string $id): void
+    {
+        $this->selected_folder_id = $id;
+        $this->obj = 'folder';
+    }
+
+    public function setModalFileId(string $id): void
+    {
+        $this->selected_file_id = $id;
+        $this->obj = 'file';
+    }
+
+    public function openShareModal(string $fileId): void
+    {
+        $file = File::findOrFail($fileId);
+        abort_unless(Gate::allows('share', $file), 403);
+
+        $this->share_file_id = (string) $file->id;
+        $this->share_file_name = (string) $file->name;
+        $this->share_invited_emails = '';
+        $this->share_by_email_role = 'Preview';
+        $this->share_by_email_expires_at = null;
+
+        $existing = FileShare::where('file_id', $file->id)
+            ->where('by_link', true)
+            ->whereNull('revoked_at')
+            ->first();
+
+        if ($existing) {
+            $this->share_by_link = true;
+            $this->share_by_link_id = (string) $existing->id;
+            $this->share_by_link_token = (string) ($existing->token ?: $existing->id);
+            $this->share_by_link_role = (string) ($existing->role ?: 'Preview');
+            $this->share_by_link_expires_at = $existing->expires_at?->format('Y-m-d\TH:i');
+        } else {
+            $this->share_by_link = false;
+            $this->share_by_link_id = null;
+            $this->share_by_link_token = null;
+            $this->share_by_link_role = 'Preview';
+            $this->share_by_link_expires_at = null;
+        }
+    }
+
+    public function updatedShareByLink(): void
+    {
+        if (! $this->share_file_id) {
+            return;
+        }
+
+        $file = File::findOrFail($this->share_file_id);
+        abort_unless(Gate::allows('share', $file), 403);
+        $shareService = app(ShareService::class);
+
+        if ($this->share_by_link) {
+            $expiresAt = $this->share_by_link_expires_at ? Carbon::parse($this->share_by_link_expires_at) : null;
+            $share = $shareService->createOrUpdatePublicLink(
+                $file,
+                $this->share_by_link_role ?: 'Preview',
+                $expiresAt,
+                (string) Auth::id()
+            );
+            $this->share_by_link_id = (string) $share->id;
+            $this->share_by_link_token = (string) $share->token;
+
+            app(AuditService::class)->log("Created/updated public share link for {$file->name}", [
+                'event_type' => 'share.link_updated',
+                'subject' => $file,
+                'file_id' => $file->id,
+            ]);
+        } elseif ($this->share_by_link_id) {
+            $share = FileShare::find($this->share_by_link_id);
+            if ($share) {
+                $shareService->revoke($share);
+            }
+            $this->share_by_link_id = null;
+            $this->share_by_link_token = null;
+        }
+    }
+
+    public function updatedShareByLinkRole(): void
+    {
+        if ($this->share_by_link) {
+            $this->updatedShareByLink();
+        }
+    }
+
+    public function updatedShareByLinkExpiresAt(): void
+    {
+        if ($this->share_by_link) {
+            $this->updatedShareByLink();
+        }
+    }
+
+    public function shareByEmail(): void
+    {
+        if (! $this->share_file_id) {
+            return;
+        }
+
+        $file = File::findOrFail($this->share_file_id);
+        abort_unless(Gate::allows('share', $file), 403);
+
+        $this->validate([
+            'share_invited_emails' => 'required|string|min:5',
+            'share_by_email_role' => 'required|in:Preview,Download,Viewer,Editor',
+        ]);
+
+        $emails = array_filter(array_map('trim', explode(',', $this->share_invited_emails)));
+        $shareService = app(ShareService::class);
+        $sent = 0;
+
+        foreach ($emails as $email) {
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                continue;
+            }
+
+            $share = FileShare::create([
+                'token' => $shareService->generateToken(),
+                'file_id' => $file->id,
+                'created_by' => Auth::id(),
+                'by_link' => false,
+                'email' => strtolower($email),
+                'role' => $this->share_by_email_role,
+                'expires_at' => $this->share_by_email_expires_at ? Carbon::parse($this->share_by_email_expires_at) : null,
+            ]);
+
+            $shareKey = $share->token ?: $share->id;
+            Mail::to($email)->send(new ShareFile([
+                'subject' => 'Share Document: ' . $file->name,
+                'title' => 'Share Document',
+                'body' => 'A document has been shared with you.',
+                'document_name' => $file->name,
+                'file_name' => $file->name,
+                'share_id' => $shareKey,
+                'role' => $share->role,
+                'link' => route('public.share.files', $shareKey),
+            ]));
+
+            app(AuditService::class)->log("Shared {$file->name} to {$email} as {$share->role}", [
+                'event_type' => 'share.created',
+                'subject' => $file,
+                'file_id' => $file->id,
+            ]);
+            $sent++;
+        }
+
+        if ($sent === 0) {
+            $this->addError('share_invited_emails', 'Please enter at least one valid email address.');
+            return;
+        }
+
+        $this->share_invited_emails = '';
+        session()->flash('success', "File shared to {$sent} email(s).");
+    }
+
     public function updateUploadFiles($val)
     {
         $this->open_form_upload = $val;
@@ -150,6 +321,9 @@ class Index extends Component
                 $newFile->save();
 
                 $storage->storeUploadedFile($newFile, $file, (string) Auth::id(), 'Initial upload');
+
+                \App\Jobs\IndexDocumentOcrJob::dispatch((string) $newFile->id);
+                app(\App\Services\WorkflowService::class)->triggerForFolder($newFile, Auth::user());
 
                 $audit->log("Uploaded {$newFile->name} to " . ($this->folder->name ?? 'root'), [
                     'event_type' => 'file.uploaded',
@@ -268,6 +442,7 @@ class Index extends Component
 
     public function moveFile(string $fileId, ?string $targetFolderId): void
     {
+        $targetFolderId = $targetFolderId ?: null;
         $file = File::findOrFail($fileId);
         abort_unless(Gate::allows('update', $file), 403);
 
@@ -365,19 +540,30 @@ class Index extends Component
     public function bulkMove(): void
     {
         if (empty($this->itemSelected)) {
+            session()->flash('warning', 'Select at least one file or folder first.');
             return;
         }
 
+        $targetId = $this->moveTargetFolderId ?: null;
+        $moved = 0;
+
         foreach ($this->itemSelected as $id) {
             if (Folder::where('id', $id)->exists()) {
-                $this->moveFolder((string) $id, $this->moveTargetFolderId);
+                $this->moveFolder((string) $id, $targetId);
+                $moved++;
             } elseif (File::where('id', $id)->exists()) {
-                $this->moveFile((string) $id, $this->moveTargetFolderId);
+                $this->moveFile((string) $id, $targetId);
+                $moved++;
             }
         }
 
         $this->itemSelected = [];
         $this->moveTargetFolderId = null;
+        $this->loadItems();
+
+        if ($moved > 0) {
+            session()->flash('success', "{$moved} item(s) moved successfully.");
+        }
     }
 
     public function bulkDownloadZip()

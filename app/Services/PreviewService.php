@@ -38,6 +38,23 @@ class PreviewService
         return 'unsupported';
     }
 
+    public function findLibreOfficeBinary(): ?string
+    {
+        if (! function_exists('shell_exec')) {
+            return null;
+        }
+
+        foreach (['soffice', 'libreoffice'] as $bin) {
+            $path = trim((string) @shell_exec('command -v ' . $bin));
+            if ($path !== '' && is_executable($path)) {
+                return $path;
+            }
+        }
+
+        $macPath = '/Applications/LibreOffice.app/Contents/MacOS/soffice';
+        return is_executable($macPath) ? $macPath : null;
+    }
+
     public function convertedPreviewPath(File $file, Attachment $attachment): string
     {
         return storage_path('app/public/previews/' . $file->id . '/' . $attachment->id . '.pdf');
@@ -72,7 +89,7 @@ class PreviewService
                 ];
             }
 
-            $canConvert = ! empty(config('services.convertapi.secret'));
+            $canConvert = $this->findLibreOfficeBinary() !== null || ! empty(config('services.convertapi.secret'));
             if ($dispatchConversion && $canConvert) {
                 Queue::push(new ConvertPreviewJob((string) $file->id, (string) $attachment->id));
             }

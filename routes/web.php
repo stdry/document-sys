@@ -58,6 +58,7 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'verified']], functi
     Route::get('file/version/{attachmentId}/download', [FileController::class, 'downloadVersion'])->name('admin.download.version')->middleware('permission:files.view');
 
     Route::get('/dashboard', Dashboard::class)->name('dashboard');
+    Route::get('/my-tasks', \App\Livewire\MyTasks::class)->name('my-tasks');
 
     Route::group(['prefix' => '/menu', 'as' => 'menu.', 'middleware' => ['permission:folders.manage']], function () {
         Route::post('/section-store', [MenuController::class, 'section_store'])->name('section.store');

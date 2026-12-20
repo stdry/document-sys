@@ -11,10 +11,14 @@ class ShareService
 {
     public function resolveShare(string $tokenOrId): ?FileShare
     {
-        return FileShare::with(['file.attachments', 'file.createdBy'])
-            ->where('token', $tokenOrId)
-            ->orWhere('id', $tokenOrId)
-            ->first();
+        $query = FileShare::with(['file.attachments', 'file.createdBy'])
+            ->where('token', $tokenOrId);
+
+        if (Str::isUuid($tokenOrId)) {
+            $query->orWhere('id', $tokenOrId);
+        }
+
+        return $query->first();
     }
 
     public function isAccessible(?FileShare $share): bool

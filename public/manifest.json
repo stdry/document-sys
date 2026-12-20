@@ -1,0 +1,10 @@
+{
+  "name": "Docsys DMS",
+  "short_name": "Docsys",
+  "description": "Document Management System",
+  "start_url": "/admin/dashboard",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#009ef7",
+  "icons": []
+}

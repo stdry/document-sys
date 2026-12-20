@@ -93,11 +93,9 @@
 
                                     <div class="px-7 py-5">
                                         <div class="mb-10">
-                                            <label class="form-label fw-semibold">Status:</label>
+                                            <span class="form-label fw-semibold d-block">Status:</span>
 
                                             <div class="form-group">
-                                                <label for="status"
-                                                    class="sr-only">{{ config('settings.tags_label_singular') }}:</label>
                                                 {{-- {!! Form::select(
                                                     'status',
                                                     [
@@ -112,11 +110,9 @@
                                             </div>
                                         </div>
                                         <div class="mb-10">
-                                            <label class="form-label fw-semibold">Tags:</label>
+                                            <label for="tags" class="form-label fw-semibold">Tags:</label>
 
                                             <div class="form-group">
-                                                <label for="tags"
-                                                    class="sr-only">{{ config('settings.tags_label_singular') }}:</label>
                                                 <select class="form-control select2 input-sm" name="tags[]"
                                                     id="tags"
                                                     data-placeholder="Choose {{ config('settings.tags_label_singular') }}"
@@ -144,27 +140,6 @@
                                     </div>
                                 </div>
                             </div>
-                        </div>
-
-
-                        <div class="d-flex justify-content-end align-items-center d-none"
-                            data-kt-filemanager-table-toolbar="selected">
-                            <div class="fw-bold me-5">
-                                <span class="me-2" data-kt-filemanager-table-select="selected_count"></span>Selected
-                            </div>
-
-                            <button type="button" class="btn btn-sm btn-secondary me-3"
-                                data-kt-filemanager-table-filter="move_row" data-bs-toggle="modal"
-                                data-bs-target="#kt_modal_move_to_folder">Move</button>
-
-                            <button type="button" class="btn btn-sm btn-secondary me-3">Download</button>
-
-                            <button type="button" class="btn btn-sm btn-secondary me-3"
-                                data-kt-filemanager-table-filter="move_row" data-bs-toggle="modal"
-                                data-bs-target="#kt_modal_duplicate_file_to_folder">Duplicate</button>
-
-                            <button type="button" class="btn btn-sm btn-danger"
-                                data-kt-filemanager-table-select="delete_selected">Delete</button>
                         </div>
                     </div>
                 </div>
@@ -291,17 +266,6 @@
                         </div>
                     </div>
 
-                    @if ($countData === 0)
-                        <div class="text-center py-15 text-muted">
-                            <i class="ki-duotone ki-folder fs-3x text-gray-400 mb-3">
-                                <span class="path1"></span>
-                                <span class="path2"></span>
-                            </i>
-                            <div class="fs-5 fw-semibold">This folder is empty</div>
-                            <div class="fs-7">Upload a file or create a new folder to get started.</div>
-                        </div>
-                    @endif
-
                     @if ($viewMode === 'grid' && $countData > 0)
                         <div class="row g-4 mb-6">
                             @foreach ($folders as $fd)
@@ -355,7 +319,8 @@
                                 <tr>
                                     <td>
                                         <div class="form-check form-check-sm form-check-custom form-check-solid">
-                                            <input class="form-check-input" type="checkbox" value="1" />
+                                            <input class="form-check-input" type="checkbox"
+                                                wire:model.live="itemSelected" value="{{ $fd->id }}" />
                                         </div>
                                     </td>
                                     <td data-order="{{ $fd->id }}">
@@ -398,9 +363,11 @@
                                     <td>{{ formatDateID($fd->updated_at) }}</td>
                                     <td class="text-end" data-kt-filemanager-table="action_dropdown">
                                         <div class="d-flex justify-content-end">
-                                            <div class="ms-2" data-kt-filemanger-table="copy_link">
+                                            <div class="ms-2">
                                                 <button type="button"
-                                                    class="btn btn-sm btn-icon btn-light btn-active-light-primary">
+                                                    disabled
+                                                    title="Share (available on files)"
+                                                    class="btn btn-sm btn-icon btn-light">
                                                     <i class="fas fa-share fs-5 m-0"></i>
                                                 </button>
                                             </div>
@@ -428,7 +395,7 @@
                                                             {{-- onclick="setFolderId('{{ $folder->id }}')" --}} class="menu-link px-3">Workflow</a>
                                                     </div>
                                                     <div class="menu-item px-3">
-                                                        <a href="#" class="menu-link px-3">Share</a>
+                                                        <a href="#" class="menu-link px-3 text-muted">Share (files only)</a>
                                                     </div>
                                                     <div class="menu-item px-3">
                                                         <a href="#" class="menu-link px-3">Duplicate</a>
@@ -456,6 +423,7 @@
                                         <div class="form-check form-check-sm form-check-custom form-check-solid">
                                             <input id="check_file_{{ $fl->id }}" class="form-check-input"
                                                 type="checkbox" name="check_file_{{ $fl->id }}"
+                                                wire:model.live="itemSelected"
                                                 value="{{ $fl->id }}" />
                                         </div>
                                     </td>
@@ -492,8 +460,12 @@
                                     <td>{{ formatDateID($fl->updated_at) }}</td>
                                     <td class="text-end" data-kt-filemanager-table="action_dropdown">
                                         <div class="d-flex justify-content-end">
-                                            <div class="ms-2" data-kt-filemanger-table="copy_link">
+                                            <div class="ms-2">
                                                 <button type="button"
+                                                    wire:click="openShareModal('{{ $fl->id }}')"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#kt_modal_folder_share_file"
+                                                    title="Share"
                                                     class="btn btn-sm btn-icon btn-light btn-active-light-primary">
                                                     <i class="fas fa-share fs-5 m-0"></i>
                                                 </button>
@@ -519,7 +491,10 @@
                                                             class="menu-link px-3">Retention</a>
                                                     </div>
                                                     <div class="menu-item px-3">
-                                                        <a href="#" class="menu-link px-3">Share</a>
+                                                        <a wire:click="openShareModal('{{ $fl->id }}')"
+                                                            href="#" data-bs-toggle="modal"
+                                                            data-bs-target="#kt_modal_folder_share_file"
+                                                            class="menu-link px-3">Share</a>
                                                     </div>
                                                     <div class="menu-item px-3">
                                                         <a wire:click="setModalFileId('{{ $fl->id }}')"
@@ -976,235 +951,64 @@
                 </div>
             </div>
 
-            <div class="modal fade" id="kt_modal_move_to_folder" tabindex="-1" aria-hidden="true">
+            <div wire:ignore.self class="modal fade" id="kt_modal_move_to_folder" tabindex="-1" aria-hidden="true">
                 <div class="modal-dialog modal-dialog-centered mw-650px">
                     <div class="modal-content">
-                        <form class="form" action="#" id="kt_modal_move_to_folder_form">
+                        <form class="form" wire:submit.prevent="bulkMove" id="kt_modal_move_to_folder_form">
                             <div class="modal-header">
                                 <h2 class="fw-bold">Move to folder</h2>
-                                <div class="btn btn-icon btn-sm btn-active-icon-primary" data-bs-dismiss="modal">
+                                <button type="button" class="btn btn-icon btn-sm btn-active-icon-primary" data-bs-dismiss="modal">
                                     <i class="ki-duotone ki-cross fs-1">
                                         <span class="path1"></span>
                                         <span class="path2"></span>
                                     </i>
-                                </div>
+                                </button>
                             </div>
                             <div class="modal-body pt-10 pb-15 px-lg-17">
                                 <div class="form-group fv-row">
                                     <div class="d-flex">
                                         <div class="form-check form-check-custom form-check-solid">
-                                            <input class="form-check-input me-3" name="move_to_folder" type="radio"
-                                                value="0" id="kt_modal_move_to_folder_0" />
-                                            <label class="form-check-label" for="kt_modal_move_to_folder_0">
+                                            <input class="form-check-input me-3" wire:model="moveTargetFolderId"
+                                                name="move_to_folder" type="radio" value=""
+                                                id="kt_modal_move_to_folder_root" />
+                                            <label class="form-check-label" for="kt_modal_move_to_folder_root">
                                                 <div class="fw-bold">
-                                                    <i class="ki-duotone ki-folder fs-2 text-primary me-2">
+                                                    <i class="ki-duotone ki-home fs-2 text-primary me-2">
                                                         <span class="path1"></span>
                                                         <span class="path2"></span>
-                                                    </i>account
+                                                    </i>Root folder
                                                 </div>
                                             </label>
                                         </div>
                                     </div>
-                                    <div class='separator separator-dashed my-5'></div>
-                                    <div class="d-flex">
-                                        <div class="form-check form-check-custom form-check-solid">
-                                            <input class="form-check-input me-3" name="move_to_folder" type="radio"
-                                                value="1" id="kt_modal_move_to_folder_1" />
-                                            <label class="form-check-label" for="kt_modal_move_to_folder_1">
-                                                <div class="fw-bold">
-                                                    <i class="ki-duotone ki-folder fs-2 text-primary me-2">
-                                                        <span class="path1"></span>
-                                                        <span class="path2"></span>
-                                                    </i>apps
-                                                </div>
-                                            </label>
+                                    @foreach ($availableFolders as $af)
+                                        <div class="separator separator-dashed my-5"></div>
+                                        <div class="d-flex">
+                                            <div class="form-check form-check-custom form-check-solid">
+                                                <input class="form-check-input me-3" wire:model="moveTargetFolderId"
+                                                    name="move_to_folder" type="radio" value="{{ $af->id }}"
+                                                    id="kt_modal_move_to_folder_{{ $af->id }}" />
+                                                <label class="form-check-label"
+                                                    for="kt_modal_move_to_folder_{{ $af->id }}">
+                                                    <div class="fw-bold">
+                                                        <i class="ki-duotone ki-folder fs-2 text-primary me-2">
+                                                            <span class="path1"></span>
+                                                            <span class="path2"></span>
+                                                        </i>{{ $af->name }}
+                                                    </div>
+                                                </label>
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div class='separator separator-dashed my-5'></div>
-                                    <div class="d-flex">
-                                        <div class="form-check form-check-custom form-check-solid">
-                                            <input class="form-check-input me-3" name="move_to_folder" type="radio"
-                                                value="2" id="kt_modal_move_to_folder_2" />
-                                            <label class="form-check-label" for="kt_modal_move_to_folder_2">
-                                                <div class="fw-bold">
-                                                    <i class="ki-duotone ki-folder fs-2 text-primary me-2">
-                                                        <span class="path1"></span>
-                                                        <span class="path2"></span>
-                                                    </i>widgets
-                                                </div>
-                                            </label>
-                                        </div>
-                                    </div>
-                                    <div class='separator separator-dashed my-5'></div>
-                                    <div class="d-flex">
-                                        <div class="form-check form-check-custom form-check-solid">
-                                            <input class="form-check-input me-3" name="move_to_folder" type="radio"
-                                                value="3" id="kt_modal_move_to_folder_3" />
-                                            <label class="form-check-label" for="kt_modal_move_to_folder_3">
-                                                <div class="fw-bold">
-                                                    <i class="ki-duotone ki-folder fs-2 text-primary me-2">
-                                                        <span class="path1"></span>
-                                                        <span class="path2"></span>
-                                                    </i>assets
-                                                </div>
-                                            </label>
-                                        </div>
-                                    </div>
-                                    <div class='separator separator-dashed my-5'></div>
-                                    <div class="d-flex">
-                                        <div class="form-check form-check-custom form-check-solid">
-                                            <!--begin::Input-->
-                                            <input class="form-check-input me-3" name="move_to_folder" type="radio"
-                                                value="4" id="kt_modal_move_to_folder_4" />
-                                            <!--end::Input-->
-                                            <!--begin::Label-->
-                                            <label class="form-check-label" for="kt_modal_move_to_folder_4">
-                                                <div class="fw-bold">
-                                                    <i class="ki-duotone ki-folder fs-2 text-primary me-2">
-                                                        <span class="path1"></span>
-                                                        <span class="path2"></span>
-                                                    </i>fileation
-                                                </div>
-                                            </label>
-                                            <!--end::Label-->
-                                        </div>
-                                        <!--end::Checkbox-->
-                                    </div>
-                                    <!--end::Item-->
-                                    <div class='separator separator-dashed my-5'></div>
-                                    <!--begin::Item-->
-                                    <div class="d-flex">
-                                        <!--begin::Checkbox-->
-                                        <div class="form-check form-check-custom form-check-solid">
-                                            <!--begin::Input-->
-                                            <input class="form-check-input me-3" name="move_to_folder" type="radio"
-                                                value="5" id="kt_modal_move_to_folder_5" />
-                                            <!--end::Input-->
-                                            <!--begin::Label-->
-                                            <label class="form-check-label" for="kt_modal_move_to_folder_5">
-                                                <div class="fw-bold">
-                                                    <i class="ki-duotone ki-folder fs-2 text-primary me-2">
-                                                        <span class="path1"></span>
-                                                        <span class="path2"></span>
-                                                    </i>layouts
-                                                </div>
-                                            </label>
-                                            <!--end::Label-->
-                                        </div>
-                                        <!--end::Checkbox-->
-                                    </div>
-                                    <!--end::Item-->
-                                    <div class='separator separator-dashed my-5'></div>
-                                    <!--begin::Item-->
-                                    <div class="d-flex">
-                                        <!--begin::Checkbox-->
-                                        <div class="form-check form-check-custom form-check-solid">
-                                            <!--begin::Input-->
-                                            <input class="form-check-input me-3" name="move_to_folder" type="radio"
-                                                value="6" id="kt_modal_move_to_folder_6" />
-                                            <!--end::Input-->
-                                            <!--begin::Label-->
-                                            <label class="form-check-label" for="kt_modal_move_to_folder_6">
-                                                <div class="fw-bold">
-                                                    <i class="ki-duotone ki-folder fs-2 text-primary me-2">
-                                                        <span class="path1"></span>
-                                                        <span class="path2"></span>
-                                                    </i>modals
-                                                </div>
-                                            </label>
-                                            <!--end::Label-->
-                                        </div>
-                                        <!--end::Checkbox-->
-                                    </div>
-                                    <!--end::Item-->
-                                    <div class='separator separator-dashed my-5'></div>
-                                    <!--begin::Item-->
-                                    <div class="d-flex">
-                                        <!--begin::Checkbox-->
-                                        <div class="form-check form-check-custom form-check-solid">
-                                            <!--begin::Input-->
-                                            <input class="form-check-input me-3" name="move_to_folder" type="radio"
-                                                value="7" id="kt_modal_move_to_folder_7" />
-                                            <!--end::Input-->
-                                            <!--begin::Label-->
-                                            <label class="form-check-label" for="kt_modal_move_to_folder_7">
-                                                <div class="fw-bold">
-                                                    <i class="ki-duotone ki-folder fs-2 text-primary me-2">
-                                                        <span class="path1"></span>
-                                                        <span class="path2"></span>
-                                                    </i>authentication
-                                                </div>
-                                            </label>
-                                            <!--end::Label-->
-                                        </div>
-                                        <!--end::Checkbox-->
-                                    </div>
-                                    <!--end::Item-->
-                                    <div class='separator separator-dashed my-5'></div>
-                                    <!--begin::Item-->
-                                    <div class="d-flex">
-                                        <!--begin::Checkbox-->
-                                        <div class="form-check form-check-custom form-check-solid">
-                                            <!--begin::Input-->
-                                            <input class="form-check-input me-3" name="move_to_folder" type="radio"
-                                                value="8" id="kt_modal_move_to_folder_8" />
-                                            <!--end::Input-->
-                                            <!--begin::Label-->
-                                            <label class="form-check-label" for="kt_modal_move_to_folder_8">
-                                                <div class="fw-bold">
-                                                    <i class="ki-duotone ki-folder fs-2 text-primary me-2">
-                                                        <span class="path1"></span>
-                                                        <span class="path2"></span>
-                                                    </i>dashboards
-                                                </div>
-                                            </label>
-                                            <!--end::Label-->
-                                        </div>
-                                        <!--end::Checkbox-->
-                                    </div>
-                                    <!--end::Item-->
-                                    <div class='separator separator-dashed my-5'></div>
-                                    <!--begin::Item-->
-                                    <div class="d-flex">
-                                        <!--begin::Checkbox-->
-                                        <div class="form-check form-check-custom form-check-solid">
-                                            <!--begin::Input-->
-                                            <input class="form-check-input me-3" name="move_to_folder" type="radio"
-                                                value="9" id="kt_modal_move_to_folder_9" />
-                                            <!--end::Input-->
-                                            <!--begin::Label-->
-                                            <label class="form-check-label" for="kt_modal_move_to_folder_9">
-                                                <div class="fw-bold">
-                                                    <i class="ki-duotone ki-folder fs-2 text-primary me-2">
-                                                        <span class="path1"></span>
-                                                        <span class="path2"></span>
-                                                    </i>pages
-                                                </div>
-                                            </label>
-                                            <!--end::Label-->
-                                        </div>
-                                        <!--end::Checkbox-->
-                                    </div>
-                                    <!--end::Item-->
+                                    @endforeach
                                 </div>
-                                <!--end::Input group-->
-                                <!--begin::Action buttons-->
                                 <div class="d-flex flex-center mt-12">
-                                    <!--begin::Button-->
-                                    <button type="button" class="btn btn-primary"
-                                        id="kt_modal_move_to_folder_submit">
+                                    <button type="button" class="btn btn-light me-3" data-bs-dismiss="modal">Cancel</button>
+                                    <button type="submit" class="btn btn-primary" data-bs-dismiss="modal">
                                         <span class="indicator-label">Move</span>
-                                        <span class="indicator-progress">Please wait...
-                                            <span
-                                                class="spinner-border spinner-border-sm align-middle ms-2"></span></span>
                                     </button>
-                                    <!--end::Button-->
                                 </div>
-                                <!--begin::Action buttons-->
                             </div>
-                            <!--end::Modal body-->
                         </form>
-                        <!--end::Form-->
                     </div>
                 </div>
             </div>
@@ -1253,6 +1057,88 @@
                             </div>
                         </form>
 
+                    </div>
+                </div>
+            </div>
+
+            {{-- Share File Modal --}}
+            <div wire:ignore.self class="modal fade" id="kt_modal_folder_share_file" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered mw-650px">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h3 class="modal-title">Share "{{ $share_file_name ?: 'File' }}"</h3>
+                            <button type="button" class="btn btn-icon btn-sm btn-active-light-primary" data-bs-dismiss="modal">
+                                <i class="ki-duotone ki-cross fs-1"><span class="path1"></span><span class="path2"></span></i>
+                            </button>
+                        </div>
+                        <div class="modal-body">
+                            @if (session()->has('success'))
+                                <div class="alert alert-success py-2 px-3 mb-4">{{ session('success') }}</div>
+                            @endif
+
+                            <form wire:submit="shareByEmail" class="mb-6">
+                                <h5 class="fw-semibold mb-3">Share by email</h5>
+                                <div class="mb-3">
+                                    <input type="text" wire:model="share_invited_emails"
+                                        class="form-control form-control-solid"
+                                        placeholder="user@example.com, other@example.com" />
+                                    @error('share_invited_emails')
+                                        <div class="text-danger fs-7 mt-1">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                                <div class="row g-3 mb-3">
+                                    <div class="col-md-6">
+                                        <select wire:model="share_by_email_role" class="form-select form-select-solid">
+                                            <option value="Preview">Preview</option>
+                                            <option value="Download">Download</option>
+                                            <option value="Viewer">Viewer</option>
+                                            <option value="Editor">Editor</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <input type="datetime-local" wire:model="share_by_email_expires_at"
+                                            class="form-control form-control-solid" />
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm">Send Share Email</button>
+                            </form>
+
+                            <hr>
+
+                            <div class="mt-6">
+                                <h5 class="fw-semibold mb-3">Share by public link</h5>
+                                <div class="row g-3 align-items-center mb-3">
+                                    <div class="col-md-4">
+                                        <label class="form-check form-switch form-check-custom form-check-solid">
+                                            <input wire:model.live="share_by_link" class="form-check-input" type="checkbox" />
+                                            <span class="form-check-label">Public link</span>
+                                        </label>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <select wire:model.live="share_by_link_role" class="form-select form-select-sm form-select-solid">
+                                            <option value="Preview">Preview</option>
+                                            <option value="Download">Download</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <input type="datetime-local" wire:model.live="share_by_link_expires_at"
+                                            class="form-control form-control-sm form-control-solid" />
+                                    </div>
+                                </div>
+
+                                @if ($share_by_link && ($share_by_link_token || $share_by_link_id))
+                                    @php($folderShareUrl = route('public.share.files', $share_by_link_token ?: $share_by_link_id))
+                                    <div class="input-group">
+                                        <input id="folder_share_link_input" type="text" readonly
+                                            class="form-control form-control-solid" value="{{ $folderShareUrl }}" />
+                                        <button type="button" class="btn btn-light-primary"
+                                            onclick="navigator.clipboard?.writeText(document.getElementById('folder_share_link_input').value); this.textContent='Copied!'; setTimeout(() => this.textContent='Copy Link', 1500);">
+                                            Copy Link
+                                        </button>
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

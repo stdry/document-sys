@@ -151,13 +151,14 @@ var KTFileManagerList = function () {
         }))
     }, m = () => {
         t.querySelectorAll('[data-kt-filemanger-table="copy_link"]').forEach((e => {
-            const t = e.querySelector("button"), o = e.querySelector('[data-kt-filemanger-table="copy_link_generator"]'), n = e.querySelector('[data-kt-filemanger-table="copy_link_result"]'), r = e.querySelector("input");
+            const btn = e.querySelector("button"), o = e.querySelector('[data-kt-filemanger-table="copy_link_generator"]'), n = e.querySelector('[data-kt-filemanger-table="copy_link_result"]'), r = e.querySelector("input");
+            if (!btn || !o || !n) return;
 
-            t.addEventListener("click", (e => {
-                var t;
+            btn.addEventListener("click", (ev => {
+                var timer;
 
-                e.preventDefault(), o.classList.remove("d-none"), n.classList.add("d-none"), clearTimeout(t), t = setTimeout((() => {
-                    o.classList.add("d-none"), n.classList.remove("d-none"), r.select()
+                ev.preventDefault(), o.classList.remove("d-none"), n.classList.add("d-none"), clearTimeout(timer), timer = setTimeout((() => {
+                    o.classList.add("d-none"), n.classList.remove("d-none"), r && r.select()
                 }), 2e3)
             }))
         }))
@@ -323,6 +324,7 @@ var KTFileManagerList = function () {
                         })
                     }
                 });
+                if (!o) return;
                 o.addEventListener("click", (e => {
                     e.preventDefault(), o.setAttribute("data-kt-indicator", "on"), r && r.validate().then((function (e) {
                         console.log("validated!"), "Valid" == e ? setTimeout((function () {

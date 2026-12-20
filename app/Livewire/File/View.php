@@ -2,42 +2,40 @@
 
 namespace App\Livewire\File;
 
-use App\Models\Attachment;
 use App\Models\File;
-use Illuminate\Http\File as HttpFile;
-use Illuminate\Support\Facades\Request;
-use Illuminate\Support\Facades\Storage;
-use Livewire\Component;
-use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
+use App\Services\PreviewService;
+use App\Services\WatermarkService;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Url;
+use Livewire\Component;
 
 class View extends Component
 {
     #[Url]
-
     public $uuid;
-    public $file;
-    public $spreadsheet;
 
-    public $curent_link;
-    public $link_file;
+    public $file;
+    public array $previewMeta = [];
+    public string $previewUrl = '';
+    public ?string $downloadUrl = null;
+    public bool $canDownload = false;
+    public ?string $watermarkText = null;
 
     public function mount()
     {
-        $this->curent_link = Request::url() . '?uuid=' . request()->uuid;
+        abort_unless(Auth::check(), 403);
+        $this->uuid = $this->uuid ?: request()->query('uuid');
+        abort_unless($this->uuid, 404);
 
-        // $attachment = Attachment::where('file_id', $this->uuid)->latest()->first();
-        // $path = storage_path('app/public/' . $attachment->file . '');
+        $this->file = File::with('attachment')->findOrFail($this->uuid);
+        abort_unless(Gate::allows('view', $this->file), 403);
 
-        $this->file = File::findOrFail($this->uuid);
-        $this->link_file = route('home') . Storage::url('uploads/' . $this->file->id . '/' . $this->file->attachment->name);
-
-        // $content = HttpFile::get($filename);
-        // dd($path);
-        // $reader = new Xlsx;
-        // $reader->setReadDataOnly(true);
-        // dd($reader);
-        // $this->spreadsheet = $reader->load($path);
+        $this->previewMeta = app(PreviewService::class)->resolvePreview($this->file);
+        $this->previewUrl = route('admin.preview.file', $this->file->id);
+        $this->canDownload = Gate::allows('download', $this->file);
+        $this->downloadUrl = $this->canDownload ? route('public.download.files', $this->file->id) : null;
+        $this->watermarkText = app(WatermarkService::class)->buildText(Auth::user());
     }
 
     public function render()
