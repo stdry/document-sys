@@ -42,6 +42,52 @@ class ShareService
         return in_array(strtolower((string) $share->role), ['download', 'editor'], true);
     }
 
+    public function resolveFolderShare(string $tokenOrId): ?\App\Models\FolderShare
+    {
+        $query = \App\Models\FolderShare::with(['folder'])
+            ->where('token', $tokenOrId);
+        if (\Illuminate\Support\Str::isUuid($tokenOrId)) {
+            $query->orWhere('id', $tokenOrId);
+        }
+        return $query->first();
+    }
+
+    public function isFolderShareAccessible(?\App\Models\FolderShare $share): bool
+    {
+        if (! $share || ! $share->folder || $share->revoked_at !== null) {
+            return false;
+        }
+        if (! $share->expires_at) {
+            return true;
+        }
+        return \Carbon\Carbon::parse($share->expires_at)->isFuture();
+    }
+
+    public function createOrUpdateFolderPublicLink(
+        \App\Models\Folder $folder,
+        string $role = 'Viewer',
+        ?\Carbon\Carbon $expiresAt = null,
+        ?string $createdBy = null
+    ): \App\Models\FolderShare {
+        $share = \App\Models\FolderShare::where('folder_id', $folder->id)
+            ->where('by_link', true)
+            ->whereNull('revoked_at')
+            ->first();
+
+        if (! $share) {
+            $share = new \App\Models\FolderShare();
+            $share->folder_id = $folder->id;
+            $share->created_by = $createdBy;
+            $share->by_link = true;
+            $share->token = $this->generateToken();
+        }
+
+        $share->role = $role;
+        $share->expires_at = $expiresAt;
+        $share->save();
+        return $share;
+    }
+
     public function createOrUpdatePublicLink(
         File $file,
         string $role = 'Preview',

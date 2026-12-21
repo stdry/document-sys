@@ -22,12 +22,20 @@ class Folder extends Model
         'approval_status',
         'approval_resolution',
         'active_until',
+        'description',
+        'settings',
+        'archived_at',
+        'is_inbox',
     ];
 
     protected $guarded = [];
 
-    protected $cast = [
-        'parents' => 'array'
+    protected $casts = [
+        'parents' => 'array',
+        'settings' => 'array',
+        'archived_at' => 'datetime',
+        'is_inbox' => 'boolean',
+        'active_until' => 'datetime',
     ];
 
     // protected $searchable = [

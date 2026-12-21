@@ -36,6 +36,10 @@ Route::group(['prefix' => '/public', 'as' => 'public.', 'middleware' => ['thrott
     Route::get('tmp/{file}', [FileController::class, 'tmp_preview'])->name('tmp.preview.files'); // temporary preview file for api call
     Route::get('airslate-pdf/{id}', [FileController::class, 'file_edit_airslate'])->name('ext.edit.files'); // existing edit file
 
+    // Folder share (Fase 4)
+    Route::get('share/folder/{id}', [\App\Http\Controllers\FolderShareController::class, 'show'])->name('share.folder');
+    Route::get('share/folder/{id}/download', [\App\Http\Controllers\FolderShareController::class, 'download'])->name('share.folder.download');
+
     // Backward-compatible aliases
     Route::get('public/{id}', [FileController::class, 'share_by_link']);
     Route::get('file/dowload/{id}', [FileController::class, 'download']);
@@ -59,6 +63,7 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'verified']], functi
 
     Route::get('/dashboard', Dashboard::class)->name('dashboard');
     Route::get('/my-tasks', \App\Livewire\MyTasks::class)->name('my-tasks');
+    Route::get('/reports', \App\Livewire\Admin\Reports::class)->name('reports')->middleware('permission:audit.view');
 
     Route::group(['prefix' => '/menu', 'as' => 'menu.', 'middleware' => ['permission:folders.manage']], function () {
         Route::post('/section-store', [MenuController::class, 'section_store'])->name('section.store');
@@ -85,6 +90,7 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'verified']], functi
 
     Route::group(['prefix' => '/account', 'as' => 'account.'], function () {
         Route::get('/users', User::class)->name('users')->middleware('permission:users.manage');
+        Route::get('/roles', \App\Livewire\Account\Roles::class)->name('roles')->middleware('permission:users.manage');
         Route::get('/user-groups', UserGroup::class)->name('user.group')->middleware('permission:groups.manage');
         Route::get('/access-overview', AccessOverviewIndex::class)->name('access.overview')->middleware('permission:shares.manage');
         Route::get('/password-policy', PasswordPolicyIndex::class)->name('password.policy')->middleware('permission:settings.manage');

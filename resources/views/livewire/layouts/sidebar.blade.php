@@ -101,6 +101,7 @@
                         @livewire('layout.global-search')
                     @endunless
                     <!--end::Search-->
+                    @livewire('layout.notification-bell')
                 </div>
 
                 <div class="app-navbar-item ms-1 ms-md-4">

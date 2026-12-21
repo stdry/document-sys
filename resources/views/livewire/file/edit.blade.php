@@ -130,7 +130,7 @@
 
     <div id="kt_app_content" class="app-content flex-column-fluid">
         <div id="kt_app_content_container" class="app-container container-xxl">
-            <form class="form d-flex flex-column flex-lg-row">
+            <form wire:submit="save" class="form d-flex flex-column flex-lg-row">
                 <div class="d-flex flex-column gap-7 gap-lg-10 w-100 w-lg-300px mb-7 me-lg-10">
                     <div class="card card-flush py-4">
                         <div class="card-header">
@@ -362,98 +362,46 @@
                                 </div>
                             </div>
                             <div class="card-body pt-0">
-                                <div class="" data-kt-ecommerce-catalog-add-product="auto-options">
-                                    <label class="form-label">Manage all metadata fields</label>
-                                    <div id="kt_ecommerce_add_product_options">
-                                        <div class="form-group">
-
-                                            @foreach ($file->metadatas as $metadata)
-                                                <div class="d-flex flex-column gap-3">
-                                                    <div data-repeater-item=""
-                                                        class="form-group d-flex flex-wrap align-items-center gap-5">
-                                                        <div class="w-100 w-md-200px">
-                                                            <input type="text" class="form-control mw-100 w-200px"
-                                                                id="{{ $metadata->name }}_{{ $metadata->id }}"
-                                                                value="{{ $metadata->name }}" readonly />
-                                                        </div>
-                                                        <input type="text" readonly class="form-control mw-100 w-200px"
-                                                            value="{{ $metadata->value }}" />
-                                                        <button type="button"
-                                                            class="btn btn-sm btn-icon btn-light-secondary"
-                                                            data-bs-toggle="modal"
-                                                            data-bs-target="#kt_modal_metadata_value"
-                                                            {{-- onclick="setMetadataId('{{ $metadata->id }}','{{ $metadata->name }}')" --}}
-                                                            wire:click="setSelectedMetadata({{ $metadata->id }},'{{ $metadata->name }}')">
-                                                            <i class="fas fa-edit fs-1">
-                                                                <span class="path1"></span>
-                                                                <span class="path2"></span>
-                                                            </i>
-                                                        </button>
-
-                                                        <button type="button"
-                                                            class="btn btn-sm btn-icon btn-light-danger">
-                                                            <i class="ki-duotone ki-cross fs-1">
-                                                                <span class="path1"></span>
-                                                                <span class="path2"></span>
-                                                            </i>
-                                                        </button>
-                                                    </div>
-                                                </div>
-
-                                                {{-- <div class="row mb-5">
-                                                    <div class="col-md-5">
-                                                        <input type="text" class="form-control"
-                                                            value="{{ $metadata->string_value }}" disabled>
-                                                    </div>
-                                                    <div class="col-md-2">
-                                                        <a type="button"
-                                                            class="btn btn-icon btn-primary mr-3 passingID"
-                                                            data-bs-toggle="modal"
-                                                            data-bs-target="#kt_modal_metadata_value"
-                                                            onclick="setMetadataId('{{ $metadata->id }}','{{ $metadata->name }}')"><i
-                                                                class="fas fa-plus"></i>
-                                                        </a>
-                                                        <a href="{{ route('documents.edit', 1) }}"
-                                                            class="btn btn-icon btn-danger mr-2"><i
-                                                                class="fas fa-trash"></i></a>
-                                                    </div>
-                                                </div> --}}
-                                            @endforeach
-
-                                            {{-- <div data-repeater-list="kt_ecommerce_add_product_options"
-                                                class="d-flex flex-column gap-3">
-                                                <div data-repeater-item=""
-                                                    class="form-group d-flex flex-wrap align-items-center gap-5">
-                                                    <div class="w-100 w-md-200px">
-                                                        <select class="form-select" name="product_option"
-                                                            data-placeholder="Select a variation"
-                                                            data-kt-ecommerce-catalog-add-product="product_option">
-                                                            <option></option>
-                                                            <option value="color">Color</option>
-                                                            <option value="size">Size</option>
-                                                            <option value="material">Material</option>
-                                                            <option value="style">Style</option>
-                                                        </select>
-                                                    </div>
-                                                    <input type="text" class="form-control mw-100 w-200px"
-                                                        name="product_option_value" placeholder="Variation" />
-                                                    <button type="button" data-repeater-delete=""
-                                                        class="btn btn-sm btn-icon btn-light-danger">
-                                                        <i class="ki-duotone ki-cross fs-1">
-                                                            <span class="path1"></span>
-                                                            <span class="path2"></span>
-                                                        </i>
-                                                    </button>
-                                                </div>
-                                            </div> --}}
+                                @if (session()->has('success'))
+                                    <div class="alert alert-success py-2 px-3 mb-4">{{ session('success') }}</div>
+                                @endif
+                                <div class="d-flex flex-column gap-4">
+                                    @forelse ($metadataDefinitions as $def)
+                                        @php($key = (string)$def['id'])
+                                        <div class="fv-row">
+                                            <label class="form-label {{ $def['is_required'] ? 'required' : '' }}">{{ $def['name'] }}</label>
+                                            @if(($def['field_type'] ?? 'text') === 'dropdown')
+                                                <select wire:model="metadataValues.{{ $key }}" class="form-select form-select-solid">
+                                                    <option value="">Select...</option>
+                                                    @foreach(($def['options'] ?? []) as $opt)
+                                                        <option value="{{ $opt }}">{{ $opt }}</option>
+                                                    @endforeach
+                                                </select>
+                                            @elseif(($def['field_type'] ?? 'text') === 'date')
+                                                <x-date-picker wire:model="metadataValues.{{ $key }}" placeholder="Select date" />
+                                            @elseif(($def['field_type'] ?? 'text') === 'boolean')
+                                                <select wire:model="metadataValues.{{ $key }}" class="form-select form-select-solid">
+                                                    <option value="">Select...</option>
+                                                    <option value="1">Yes</option>
+                                                    <option value="0">No</option>
+                                                </select>
+                                            @elseif(($def['field_type'] ?? 'text') === 'number')
+                                                <input type="number" step="any" wire:model="metadataValues.{{ $key }}" class="form-control form-control-solid" />
+                                            @else
+                                                <input type="text" wire:model="metadataValues.{{ $key }}" class="form-control form-control-solid" />
+                                            @endif
+                                            @error('metadataValues.'.$key)
+                                                <div class="text-danger fs-7 mt-1">{{ $message }}</div>
+                                            @enderror
                                         </div>
-                                        <div class="form-group mt-5">
-                                            <button type="button" class="btn btn-sm btn-light-primary"
-                                                data-bs-toggle="modal" id="sendMailButton"
-                                                data-bs-target="#kt_modal_metadata">
-                                                <i class="ki-duotone ki-plus fs-2"></i>Add new metadata</button>
-                                        </div>
-                                    </div>
+                                    @empty
+                                        <div class="text-muted fs-7">Belum ada metadata yang berlaku untuk folder/file ini. Atur di tombol <b>Meta</b> pada folder atau tambah definisi di menu Metadata.</div>
+                                    @endforelse
+                                </div>
+                                <div class="form-group mt-6">
+                                    <button type="button" class="btn btn-sm btn-light-primary" data-bs-toggle="modal" data-bs-target="#kt_modal_metadata">
+                                        <i class="ki-duotone ki-plus fs-2"></i>Add new metadata
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -562,7 +510,7 @@
                         </div> --}}
                     </div>
                     <div class="d-flex justify-content-end">
-                        <a onclick="history.back()" class="btn btn-light me-5">Cancel</a>
+                        <a href="{{ route('file.index', ['uuid' => $file->id]) }}" class="btn btn-light me-5">Cancel</a>
                         <button type="submit" id="kt_ecommerce_add_product_submit" class="btn btn-primary">
                             <span class="indicator-label">Save Changes</span>
                         </button>

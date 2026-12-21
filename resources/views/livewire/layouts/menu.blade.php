@@ -46,12 +46,18 @@
                         }
                         ?>
 
+                        <div class="menu-item pb-2">
+                            <div class="menu-content">
+                                <span class="menu-heading fw-bold text-uppercase fs-7 text-muted">Main sections</span>
+                            </div>
+                        </div>
+
                         @if ($parent_folders)
                             @foreach ($parent_folders as $p)
                                 <div class="menu-item">
-                                    <a class="menu-link {{ (Request::is('admin/folder*') || Request::is('admin/file*')) && $p->id == $first_ancestor ? 'active' : '' }}"
+                                    <a class="menu-link py-2 {{ (Request::is('admin/folder*') || Request::is('admin/file*')) && $p->id == $first_ancestor ? 'active' : '' }}"
                                         href="{!! route('folder.index') !!}?uuid={{ $p->id }}">
-                                        <span class="menu-title">{{ $p->name }}</span>
+                                        <span class="menu-title fs-5 fw-semibold">{{ $p->name }}</span>
                                     </a>
                                 </div>
                             @endforeach
@@ -83,7 +89,27 @@
                                         <span class="path2"></span>
                                     </i>
                                 </span>
-                                <span class="menu-title">Dashboards</span>
+                                <span class="menu-title">Dashboard &amp; Reports</span>
+                            </a>
+                        </div>
+
+                        <div class="menu-item">
+                            <a class="menu-link {{ Request::is('admin/reports*') ? 'active' : '' }}"
+                                href="{!! route('reports') !!}">
+                                <span class="menu-icon">
+                                    <i class="fas fa-chart-bar fs-2"></i>
+                                </span>
+                                <span class="menu-title">Reports &amp; Storage</span>
+                            </a>
+                        </div>
+
+                        <div class="menu-item">
+                            <a class="menu-link {{ Request::is('admin/account/roles*') ? 'active' : '' }}"
+                                href="{!! route('account.roles') !!}">
+                                <span class="menu-icon">
+                                    <i class="fas fa-user-shield fs-2"></i>
+                                </span>
+                                <span class="menu-title">Manage Admins / Roles</span>
                             </a>
                         </div>
 

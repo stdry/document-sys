@@ -25,48 +25,61 @@
             </div>
 
             <div class="card card-flush">
-                <div class="card-header pt-8">
+                <div class="card-header pt-6 pb-4 flex-column align-items-stretch gap-4 border-bottom">
+                    {{-- Row 1: Contextual Folder Actions --}}
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <button type="button" class="btn btn-sm btn-light-primary"
+                                data-bs-toggle="modal" data-bs-target="#kt_file_manager_new_folder">
+                                <i class="ki-solid ki-add-folder fs-4 me-1"></i>+ Folder
+                            </button>
+                            <button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#modal_folder_columns">
+                                <i class="ki-outline ki-setting-3 fs-4 me-1"></i>Columns
+                            </button>
+                            @if($folder)
+                                <button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#modal_folder_meta">
+                                    <i class="ki-outline ki-abstract-26 fs-4 me-1"></i>Meta
+                                </button>
+                                <button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#modal_folder_numbering">
+                                    <i class="ki-outline ki-number fs-4 me-1"></i>Numbering
+                                </button>
+                                <button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#modal_retention">
+                                    <i class="ki-outline ki-timer fs-4 me-1"></i>Retention
+                                </button>
+                                <button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#modal_workflow_template">
+                                    <i class="ki-outline ki-arrow-right-left fs-4 me-1"></i>Workflow
+                                </button>
+                                <button type="button" class="btn btn-sm btn-light" wire:click="openFolderShareModal('{{ $folder->id }}')" data-bs-toggle="modal" data-bs-target="#modal_folder_share">
+                                    <i class="ki-outline ki-share fs-4 me-1"></i>Share
+                                </button>
+                            @endif
+                        </div>
 
-                    <div class="card-title w-100 w-md-auto">
-                        <div class="d-flex align-items-center position-relative my-1 w-100 w-md-auto">
-                            <i class="ki-duotone ki-magnifier fs-1 position-absolute ms-6">
+                        <button type="button" class="btn btn-sm btn-primary px-5"
+                            wire:click="updateUploadFiles('Yes')">
+                            <i class="ki-solid ki-folder-up fs-4 me-1"></i>Upload Files
+                        </button>
+                    </div>
+
+                    {{-- Row 2: Search, View Mode & Filter --}}
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                        <div class="d-flex align-items-center position-relative w-100 w-md-300px">
+                            <i class="ki-duotone ki-magnifier fs-3 position-absolute ms-4 text-gray-500">
                                 <span class="path1"></span>
                                 <span class="path2"></span>
                             </i>
                             <input type="text" wire:model.live.debounce.300ms="query"
-                                class="form-control form-control-solid w-100 w-md-250px ps-15"
-                                placeholder="Search Files & Folders" />
+                                class="form-control form-control-sm form-control-solid ps-12"
+                                placeholder="Search files & folders..." />
                         </div>
-                    </div>
 
-                    <div class="card-toolbar w-100 w-md-auto mt-3 mt-md-0">
-                        <div class="d-flex justify-content-start justify-content-md-end align-items-center flex-wrap gap-2" data-kt-filemanager-table-toolbar="base">
+                        <div class="d-flex align-items-center gap-2">
                             <div class="btn-group" role="group" aria-label="View mode">
                                 <button type="button" wire:click="setViewMode('list')"
                                     class="btn btn-sm {{ $viewMode === 'list' ? 'btn-primary' : 'btn-light-primary' }}">List</button>
                                 <button type="button" wire:click="setViewMode('grid')"
                                     class="btn btn-sm {{ $viewMode === 'grid' ? 'btn-primary' : 'btn-light-primary' }}">Grid</button>
                             </div>
-                            <button type="button" class="btn btn-sm btn-light-primary" {{-- id="kt_file_manager_new_folder" --}}
-                                data-bs-toggle="modal" data-bs-target="#kt_file_manager_new_folder">
-                                <i class="ki-solid ki-add-folder fs-2"></i>
-                                <span class="path1"></span>
-                                <span class="path2"></span>
-                                </i>New Folder</button>
-
-                            <button type="button" class="btn btn-sm btn-primary"
-                                wire:click="updateUploadFiles('Yes')">
-                                <i class="ki-solid ki-folder-up fs-2">
-                                    <span class="path1"></span>
-                                    <span class="path2"></span>
-                                </i>Upload Files
-                            </button>
-                            {{-- <button type="button" class="btn btn-sm btn-primary me-3" data-bs-toggle="modal"
-                                data-bs-target="#kt_modal_upload">
-                                <i class="ki-solid ki-folder-up fs-2">
-                                    <span class="path1"></span>
-                                    <span class="path2"></span>
-                                </i>Upload Files</button> --}}
 
                             <div>
                                 <button class="btn btn-sm btn-light-primary" data-kt-menu-trigger="click"
@@ -196,6 +209,50 @@
                             </div>
                         </div>
 
+                        @if(!empty($folderMetadataDefs))
+                            <div class="card border mb-6">
+                                <div class="card-header py-4">
+                                    <h3 class="card-title fs-6 mb-0">Metadata for uploaded files (applies to this upload)</h3>
+                                </div>
+                                <div class="card-body pt-0">
+                                    <div class="row g-4">
+                                        @foreach($folderMetadataDefs as $def)
+                                            @php
+                                                $key = (string)$def['id'];
+                                            @endphp
+                                            <div class="col-md-6">
+                                                <label class="form-label {{ $def['is_required'] ? 'required' : '' }}">{{ $def['name'] }}</label>
+                                                @if(($def['field_type'] ?? 'text') === 'dropdown')
+                                                    <select wire:model="uploadMetadataValues.{{ $key }}" class="form-select form-select-solid">
+                                                        <option value="">Select...</option>
+                                                        @foreach(($def['options'] ?? []) as $opt)
+                                                            <option value="{{ $opt }}">{{ $opt }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                @elseif(($def['field_type'] ?? 'text') === 'date')
+                                                    <x-date-picker wire:model="uploadMetadataValues.{{ $key }}" placeholder="Select date" />
+                                                @elseif(($def['field_type'] ?? 'text') === 'boolean')
+                                                    <select wire:model="uploadMetadataValues.{{ $key }}" class="form-select form-select-solid">
+                                                        <option value="">Select...</option>
+                                                        <option value="1">Yes</option>
+                                                        <option value="0">No</option>
+                                                    </select>
+                                                @elseif(($def['field_type'] ?? 'text') === 'number')
+                                                    <input type="number" step="any" wire:model="uploadMetadataValues.{{ $key }}" class="form-control form-control-solid" />
+                                                @else
+                                                    <input type="text" wire:model="uploadMetadataValues.{{ $key }}" class="form-control form-control-solid" />
+                                                @endif
+                                                @error('uploadMetadataValues.'.$key)
+                                                    <div class="text-danger fs-7 mt-1">{{ $message }}</div>
+                                                @enderror
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                    <div class="text-muted fs-7 mt-3">Nilai ini disimpan ke metadata file saat upload (Fase 3). Untuk aturan per-folder, gunakan tombol <b>Meta</b>.</div>
+                                </div>
+                            </div>
+                        @endif
+
                         @if (!empty($uploaded_files))
                             <div class="d-flex flex-column gap-2 mb-6">
                                 <div class="fs-7 fw-bold text-gray-600 text-uppercase">Uploaded in this session</div>
@@ -273,15 +330,14 @@
 
                             </div>
                         </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <button type="button" wire:click="setSort('name')" class="btn btn-sm btn-light">
-                                Name {{ $sortBy === 'name' ? ($sortDir === 'asc' ? '↑' : '↓') : '' }}
-                            </button>
-                            <button type="button" wire:click="setSort('updated_at')" class="btn btn-sm btn-light">
-                                Modified {{ $sortBy === 'updated_at' ? ($sortDir === 'asc' ? '↑' : '↓') : '' }}
-                            </button>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <select wire:model.live="perPage" class="form-select form-select-sm w-auto">
+                                <option value="25">25 / page</option>
+                                <option value="50">50 / page</option>
+                                <option value="100">100 / page</option>
+                            </select>
                             <div class="badge badge-lg badge-primary">
-                                <span id="kt_file_manager_items_counter">{{ $countData }} items</span>
+                                <span id="kt_file_manager_items_counter">{{ $totalItems }} items</span>
                             </div>
                         </div>
                     </div>
@@ -324,7 +380,7 @@
 
                     @if ($viewMode === 'list')
                     <div class="table-responsive">
-                    <table id="kt_file_manager_list" data-kt-filemanager-table="folders"
+                    <table id="docsys_file_manager_list"
                         class="table align-middle table-row-dashed fs-6 gy-5">
                         <thead>
                             <tr class="text-start text-gray-500 fw-bold fs-7 text-uppercase gs-0">
@@ -335,9 +391,23 @@
                                             value="1" />
                                     </div>
                                 </th>
-                                <th class="min-w-250px">Name</th>
-                                <th class="min-w-10px">Tags</th>
-                                <th class="min-w-125px">Last Modified</th>
+                                @foreach($visibleColumns as $key => $col)
+                                    @php
+                                        $isSortable = in_array($key, ['name', 'updated_at', 'document_number', 'due_date']);
+                                    @endphp
+                                    <th class="{{ $key === 'name' ? 'min-w-250px' : 'min-w-125px' }}">
+                                        @if($isSortable)
+                                            <a href="#" wire:click.prevent="setSort('{{ $key }}')" class="text-gray-500 text-hover-primary">
+                                                {{ $col['label'] }}
+                                                @if($sortBy === $key)
+                                                    <span>{{ $sortDir === 'asc' ? '↑' : '↓' }}</span>
+                                                @endif
+                                            </a>
+                                        @else
+                                            {{ $col['label'] }}
+                                        @endif
+                                    </th>
+                                @endforeach
                                 <th class="w-125px"></th>
                             </tr>
                         </thead>
@@ -352,92 +422,59 @@
                                                 wire:model.live="itemSelected" value="{{ $fd->id }}" />
                                         </div>
                                     </td>
-                                    <td data-order="{{ $fd->id }}">
-                                        <div class="d-flex align-items-center">
-
-                                            <a href="{{ route('folder.index') }}?uuid={{ $fd->id }}"
-                                                class="text-gray-800 text-hover-primary">
-                                                <span class="icon-wrapper">
-                                                    @if (empty($fd->approval_status))
-                                                        <i class="fas fa-folder fs-2x text-grey me-4"
-                                                            title=""></i>
-                                                    @elseif ($fd->approval_status == 'Approved')
-                                                        <i class="fas fa-folder fs-2x text-success me-4"
-                                                            title="Approved"></i>
-                                                    @elseif ($fd->approval_status == 'Rejected')
-                                                        <i class="fas fa-folder fs-2x text-danger me-4"
-                                                            title="Rejected"></i>
-                                                    @else
-                                                        <i class="fas fa-folder fs-2x text-warning me-4"
-                                                            title="Waiting Approval"></i>
-                                                    @endif
-                                                </span>
-                                            </a>
-                                            <a href="{{ route('folder.index') }}?uuid={{ $fd->id }}"
-                                                class="text-gray-800 text-hover-primary">
-                                                {{ $fd->name }}
-                                                {{-- @if ($fd->approval_status == 'Waiting Approval')
-                                                    <i class="fas fa-check-circle text-warning"></i>
-                                                @elseif ($fd->approval_status == 'Approved')
-                                                    <i class="fas fa-check-circle text-primary"></i>
-                                                @elseif ($fd->approval_status == 'Rejected')
-                                                    <i class="fas fa-check-circle text-danger"></i>
-                                                @endif --}}
-                                            </a>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        {{-- <div class="badge badge-light-success">Completed</div> --}}
-                                    </td>
-                                    <td>{{ formatDateID($fd->updated_at) }}</td>
+                                    @foreach($visibleColumns as $key => $col)
+                                        <td>
+                                            @switch($key)
+                                                @case('name')
+                                                    <div class="d-flex align-items-center">
+                                                        <a href="{{ route('folder.index') }}?uuid={{ $fd->id }}" class="text-gray-800 text-hover-primary">
+                                                            <span class="icon-wrapper">
+                                                                @if (empty($fd->approval_status))
+                                                                    <i class="fas fa-folder fs-2x text-grey me-4"></i>
+                                                                @elseif ($fd->approval_status == 'Approved')
+                                                                    <i class="fas fa-folder fs-2x text-success me-4" title="Approved"></i>
+                                                                @elseif ($fd->approval_status == 'Rejected')
+                                                                    <i class="fas fa-folder fs-2x text-danger me-4" title="Rejected"></i>
+                                                                @else
+                                                                    <i class="fas fa-folder fs-2x text-warning me-4" title="Waiting Approval"></i>
+                                                                @endif
+                                                            </span>
+                                                        </a>
+                                                        <a href="{{ route('folder.index') }}?uuid={{ $fd->id }}" class="text-gray-800 text-hover-primary">{{ $fd->name }}</a>
+                                                    </div>
+                                                    @break
+                                                @case('updated_at')
+                                                    {{ formatDateID($fd->updated_at) }}
+                                                    @break
+                                                @case('status')
+                                                    <span class="badge badge-light">{{ $fd->approval_status ?: '-' }}</span>
+                                                    @break
+                                                @default
+                                                    <span class="text-muted">-</span>
+                                            @endswitch
+                                        </td>
+                                    @endforeach
                                     <td class="text-end" data-kt-filemanager-table="action_dropdown">
                                         <div class="d-flex justify-content-end">
                                             <div class="ms-2">
-                                                <button type="button"
-                                                    disabled
-                                                    title="Share (available on files)"
-                                                    class="btn btn-sm btn-icon btn-light">
+                                                <button type="button" disabled title="Share (available on files)" class="btn btn-sm btn-icon btn-light">
                                                     <i class="fas fa-share fs-5 m-0"></i>
                                                 </button>
                                             </div>
                                             <div class="ms-2">
-                                                <button type="button"
-                                                    class="btn btn-sm btn-icon btn-light btn-active-light-primary me-2"
+                                                <button type="button" class="btn btn-sm btn-icon btn-light btn-active-light-primary me-2"
                                                     data-kt-menu-trigger="click" data-kt-menu-placement="bottom-end">
                                                     <i class="fas fa-gear fs-5 m-0"></i>
                                                 </button>
-                                                <div class="menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-600 menu-state-bg-light-primary fw-semibold fs-7 w-150px py-4"
-                                                    data-kt-menu="true">
-                                                    <div class="menu-item px-3">
-                                                        <a href="#" class="menu-link px-3">Modify</a>
-                                                    </div>
-                                                    <div class="menu-item px-3">
-                                                        <a wire:click="setModalFolderId('{{ $fd->id }}')"
-                                                            href="#" data-bs-toggle="modal"
-                                                            data-bs-target="#modal_retention"
-                                                            class="menu-link px-3">Retention</a>
-                                                    </div>
-                                                    <div class="menu-item px-3">
-                                                        <a wire:click="setModalFolderId('{{ $fd->id }}')"
-                                                            href="#" data-bs-toggle="modal"
-                                                            data-bs-target="#kt_modal_automate_approval"
-                                                            {{-- onclick="setFolderId('{{ $folder->id }}')" --}} class="menu-link px-3">Workflow</a>
-                                                    </div>
-                                                    <div class="menu-item px-3">
-                                                        <a href="#" class="menu-link px-3 text-muted">Share (files only)</a>
-                                                    </div>
-                                                    <div class="menu-item px-3">
-                                                        <a href="#" class="menu-link px-3">Duplicate</a>
-                                                    </div>
-                                                    <div class="menu-item px-3">
-                                                        <a href="#" class="menu-link text-danger px-3"
-                                                            data-kt-filemanager-table-filter="delete_row">Delete</a>
-                                                    </div>
+                                                <div class="menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-600 menu-state-bg-light-primary fw-semibold fs-7 w-150px py-4" data-kt-menu="true">
+                                                    <div class="menu-item px-3"><a href="#" class="menu-link px-3">Modify</a></div>
+                                                    <div class="menu-item px-3"><a wire:click="setModalFolderId('{{ $fd->id }}')" href="#" data-bs-toggle="modal" data-bs-target="#modal_retention" class="menu-link px-3">Retention</a></div>
+                                                    <div class="menu-item px-3"><a href="#" class="menu-link px-3">Duplicate</a></div>
+                                                    <div class="menu-item px-3"><a href="#" class="menu-link text-danger px-3" data-kt-filemanager-table-filter="delete_row">Delete</a></div>
                                                 </div>
                                             </div>
                                             <div class="ms-2" data-kt-filemanger-table="copy_link">
-                                                <button type="button"
-                                                    class="btn btn-sm btn-icon btn-light btn-active-light-primary">
+                                                <button type="button" class="btn btn-sm btn-icon btn-light btn-active-light-primary" disabled title="Folder download (ZIP) belum tersedia">
                                                     <i class="fas fa-download fs-5 m-0"></i>
                                                 </button>
                                             </div>
@@ -450,98 +487,108 @@
                                 <tr>
                                     <td>
                                         <div class="form-check form-check-sm form-check-custom form-check-solid">
-                                            <input id="check_file_{{ $fl->id }}" class="form-check-input"
-                                                type="checkbox" name="check_file_{{ $fl->id }}"
-                                                wire:model.live="itemSelected"
-                                                value="{{ $fl->id }}" />
+                                            <input id="check_file_{{ $fl->id }}" class="form-check-input" type="checkbox" name="check_file_{{ $fl->id }}"
+                                                wire:model.live="itemSelected" value="{{ $fl->id }}" />
                                         </div>
                                     </td>
-                                    <td data-order="{{ $fl->id }}">
-                                        <div class="d-flex align-items-center">
-                                            <a href="{{ route('file.index') }}?uuid={{ $fl->id }}">
-                                                <span class="icon-wrapper">
-                                                    {{-- <i class="fas fa-file fs-2x text-grey me-4"></i> --}}
-                                                    @if (empty($fl->approval_status))
-                                                        <i class="fas fa-file fs-2x text-grey me-4"
-                                                            title=""></i>
-                                                    @elseif ($fl->approval_status == 'Approved')
-                                                        <i class="fas fa-file fs-2x text-success me-4"
-                                                            title="Approved"></i>
-                                                    @elseif ($fl->approval_status == 'Rejected')
-                                                        <i class="fas fa-file fs-2x text-danger me-4"
-                                                            title="Rejected"></i>
-                                                    @else
-                                                        <i class="fas fa-file fs-2x text-warning me-4"
-                                                            title="Waiting Approval"></i>
-                                                    @endif
-                                                </span>
-                                            </a>
-                                            <a href="{{ route('file.index') }}?uuid={{ $fl->id }}"
-                                                class="text-gray-800 text-hover-primary">
-                                                {{ $fl->name }}
-                                                {{-- .{{ $fl->attachment->file_type }} --}}
-                                            </a>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <div class="badge badge-light-success">Document</div>
-                                    </td>
-                                    <td>{{ formatDateID($fl->updated_at) }}</td>
+                                    @foreach($visibleColumns as $key => $col)
+                                        <td>
+                                            @if($key === 'name')
+                                                @php
+                                                    $ext = strtolower((string)($fl->attachment->file_type ?? pathinfo((string)$fl->name, PATHINFO_EXTENSION)));
+                                                    $icon = match(true) {
+                                                        in_array($ext, ['pdf']) => ['ki-file', 'text-danger'],
+                                                        in_array($ext, ['doc','docx']) => ['ki-file', 'text-primary'],
+                                                        in_array($ext, ['xls','xlsx','csv']) => ['ki-file', 'text-success'],
+                                                        in_array($ext, ['ppt','pptx']) => ['ki-file', 'text-warning'],
+                                                        in_array($ext, ['jpg','jpeg','png','gif','webp']) => ['ki-picture', 'text-info'],
+                                                        in_array($ext, ['zip','rar','7z']) => ['ki-folder-down', 'text-dark'],
+                                                        default => ['ki-file', 'text-gray-600'],
+                                                    };
+                                                    $wf = $fl->latestWorkflowInstance ?? null;
+                                                @endphp
+                                                <div class="d-flex align-items-center">
+                                                    <a href="{{ route('file.index') }}?uuid={{ $fl->id }}" class="me-3 position-relative">
+                                                        <i class="ki-duotone {{ $icon[0] }} fs-2x {{ $icon[1] }}">
+                                                            <span class="path1"></span><span class="path2"></span>
+                                                        </i>
+                                                    </a>
+                                                    <div class="d-flex flex-column">
+                                                        <div class="d-flex align-items-center flex-wrap gap-2">
+                                                            <a href="{{ route('file.index') }}?uuid={{ $fl->id }}" class="text-gray-800 text-hover-primary fw-semibold">{{ $fl->name }}</a>
+                                                            @if($fl->lock_status)
+                                                                <span class="badge badge-light-warning fs-9">Locked</span>
+                                                            @endif
+                                                            @if($wf && in_array($wf->status, ['pending','in_progress']))
+                                                                <span class="badge badge-light-info fs-9">In workflow</span>
+                                                            @elseif($wf && $wf->status === 'approved')
+                                                                <span class="badge badge-light-success fs-9">Approved</span>
+                                                            @elseif($wf && $wf->status === 'rejected')
+                                                                <span class="badge badge-light-danger fs-9">Rejected</span>
+                                                            @endif
+                                                            @if(($fl->active_shares_count ?? 0) > 0)
+                                                                <span class="badge badge-light-primary fs-9">Shared</span>
+                                                            @endif
+                                                            @if(!empty($fl->ocr_status) && $fl->ocr_status !== 'pending')
+                                                                <span class="badge badge-light fs-9">OCR: {{ $fl->ocr_status }}</span>
+                                                            @endif
+                                                        </div>
+                                                        @if($fl->document_number)
+                                                            <span class="text-muted fs-8">{{ $fl->document_number }}</span>
+                                                        @endif
+                                                    </div>
+                                                </div>
+                                            @elseif($key === 'document_number')
+                                                {{ $fl->document_number ?: '-' }}
+                                            @elseif($key === 'owner')
+                                                {{ $fl->createdBy->name ?? '-' }}
+                                            @elseif($key === 'size')
+                                                {{ $fl->attachment ? bytesToHuman($fl->attachment->file_size) : '-' }}
+                                            @elseif($key === 'file_type')
+                                                {{ strtoupper($fl->attachment->file_type ?? pathinfo((string)$fl->name, PATHINFO_EXTENSION) ?: '-') }}
+                                            @elseif($key === 'tags')
+                                                <span class="badge badge-light-success">Document</span>
+                                            @elseif($key === 'updated_at')
+                                                {{ formatDateID($fl->updated_at) }}
+                                            @elseif($key === 'due_date')
+                                                {{ $fl->due_date ? \Carbon\Carbon::parse($fl->due_date)->format('d M Y') : '-' }}
+                                            @elseif($key === 'status')
+                                                <span class="badge {{ $fl->approval_status === 'Approved' ? 'badge-light-success' : ($fl->approval_status === 'Rejected' ? 'badge-light-danger' : ($fl->approval_status ? 'badge-light-warning' : 'badge-light')) }}">{{ $fl->approval_status ?: 'Draft' }}</span>
+                                            @elseif(str_starts_with($key, 'meta:'))
+                                                @php
+                                                    $metaName = $col['label'] ?? '';
+                                                    $metaVal = optional($fl->metadatas->first(function($m) use ($metaName){ return strcasecmp((string)$m->name, (string)$metaName) === 0; }))->value;
+                                                @endphp
+                                                {{ $metaVal !== null && $metaVal !== '' ? $metaVal : '-' }}
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </td>
+                                    @endforeach
                                     <td class="text-end" data-kt-filemanager-table="action_dropdown">
                                         <div class="d-flex justify-content-end">
                                             <div class="ms-2">
-                                                <button type="button"
-                                                    wire:click="openShareModal('{{ $fl->id }}')"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#kt_modal_folder_share_file"
-                                                    title="Share"
-                                                    class="btn btn-sm btn-icon btn-light btn-active-light-primary">
+                                                <button type="button" wire:click="openShareModal('{{ $fl->id }}')" data-bs-toggle="modal" data-bs-target="#kt_modal_folder_share_file" title="Share" class="btn btn-sm btn-icon btn-light btn-active-light-primary">
                                                     <i class="fas fa-share fs-5 m-0"></i>
                                                 </button>
                                             </div>
                                             <div class="ms-2">
-                                                <button type="button"
-                                                    class="btn btn-sm btn-icon btn-light btn-active-light-primary me-2"
-                                                    data-kt-menu-trigger="click" data-kt-menu-placement="bottom-end">
+                                                <button type="button" class="btn btn-sm btn-icon btn-light btn-active-light-primary me-2" data-kt-menu-trigger="click" data-kt-menu-placement="bottom-end">
                                                     <i class="fas fa-gear fs-5 m-0"></i>
                                                 </button>
-                                                <div class="menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-600 menu-state-bg-light-primary fw-semibold fs-7 w-150px py-4"
-                                                    data-kt-menu="true">
-                                                    <div class="menu-item px-3">
-                                                        <a href="#" class="menu-link px-3">Edit Metadata</a>
-                                                    </div>
-                                                    <div class="menu-item px-3">
-                                                        <a href="#" class="menu-link px-3">Edit in ..</a>
-                                                    </div>
-                                                    <div class="menu-item px-3">
-                                                        <a wire:click="setModalFileId('{{ $fl->id }}')"
-                                                            href="#" data-bs-toggle="modal"
-                                                            data-bs-target="#modal_retention"
-                                                            class="menu-link px-3">Retention</a>
-                                                    </div>
-                                                    <div class="menu-item px-3">
-                                                        <a wire:click="openShareModal('{{ $fl->id }}')"
-                                                            href="#" data-bs-toggle="modal"
-                                                            data-bs-target="#kt_modal_folder_share_file"
-                                                            class="menu-link px-3">Share</a>
-                                                    </div>
-                                                    <div class="menu-item px-3">
-                                                        <a wire:click="setModalFileId('{{ $fl->id }}')"
-                                                            href="#" data-bs-toggle="modal"
-                                                            data-bs-target="#kt_modal_duplicate_file_to_folder"
-                                                            {{-- wire:click="duplicateFile" --}} class="menu-link px-3">Duplicate</a>
-                                                    </div>
-                                                    <div class="menu-item px-3">
-                                                        <a wire:click="del_file('{{ $fl->id }}')"
-                                                            class="menu-link text-danger px-3">Delete</a>
-                                                    </div>
+                                                <div class="menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-600 menu-state-bg-light-primary fw-semibold fs-7 w-150px py-4" data-kt-menu="true">
+                                                    <div class="menu-item px-3"><a href="{{ route('file.edit', ['uuid' => $fl->id]) }}" class="menu-link px-3">Edit / Metadata</a></div>
+                                                    <div class="menu-item px-3"><a href="#" class="menu-link px-3">Edit in ..</a></div>
+                                                    <div class="menu-item px-3"><a wire:click="setModalFileId('{{ $fl->id }}')" href="#" data-bs-toggle="modal" data-bs-target="#modal_retention" class="menu-link px-3">Retention</a></div>
+                                                    <div class="menu-item px-3"><a wire:click="openShareModal('{{ $fl->id }}')" href="#" data-bs-toggle="modal" data-bs-target="#kt_modal_folder_share_file" class="menu-link px-3">Share</a></div>
+                                                    <div class="menu-item px-3"><a wire:click="setModalFileId('{{ $fl->id }}')" href="#" data-bs-toggle="modal" data-bs-target="#kt_modal_duplicate_file_to_folder" class="menu-link px-3">Duplicate</a></div>
+                                                    <div class="menu-item px-3"><a wire:click="del_file('{{ $fl->id }}')" class="menu-link text-danger px-3">Delete</a></div>
                                                 </div>
                                             </div>
                                             <div class="ms-2" data-kt-filemanger-table="copy_link">
-                                                <button type="button"
-                                                    class="btn btn-sm btn-icon btn-light btn-active-light-primary">
+                                                <a href="{{ route('public.download.files', $fl->id) }}" class="btn btn-sm btn-icon btn-light btn-active-light-primary" title="Download" target="_blank">
                                                     <i class="fas fa-download fs-5 m-0"></i>
-                                                </button>
+                                                </a>
                                             </div>
                                         </div>
                                     </td>
@@ -550,114 +597,90 @@
 
                         </tbody>
                     </table>
-                    @endif
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-5">
+                        <div class="text-muted fs-7">Showing page {{ $page }} of {{ $totalPages }} ({{ $totalItems }} items)</div>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-sm btn-light" wire:click="previousPage" @disabled($page <= 1)>Prev</button>
+                            <button type="button" class="btn btn-sm btn-light" wire:click="nextPage" @disabled($page >= $totalPages)>Next</button>
+                        </div>
+                    </div>
+                                        @endif
                 </div>
             </div>
 
-            {{-- Automated Workflow --}}
-            <div wire:ignore.self class="modal fade" id="kt_modal_automate_approval" tabindex="-1"
-                aria-hidden="true">
-                <div class="modal-dialog">
+            {{-- Workflow Template Builder (Fase 5) --}}
+            @if($folder)
+            <div wire:ignore.self class="modal fade" id="modal_workflow_template" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-centered">
                     <div class="modal-content">
                         <div class="modal-header">
-                            <h3 class="modal-title">Automate Approval Workflow</h3>
-
-                            <div class="btn btn-icon btn-sm btn-active-light-primary ms-2" data-bs-dismiss="modal"
-                                aria-label="Close">
-                                <i class="ki-duotone ki-cross fs-1">
-                                    <span class="path1"></span>
-                                    <span class="path2"></span>
-                                </i>
-                            </div>
+                            <h3 class="modal-title">Workflow Template (Folder)</h3>
+                            <button type="button" class="btn btn-icon btn-sm btn-active-light-primary" data-bs-dismiss="modal"><i class="ki-duotone ki-cross fs-1"><span class="path1"></span><span class="path2"></span></i></button>
                         </div>
-
-                        <form wire:submit="automated_workflow_store">
-
-                            <div class="modal-body">
-
-                                <div class="mb-10">
-                                    <div class="mb-3">
-                                        <div class="fs-7 fw-semibold text-muted">Automatically sends any file uploaded
-                                            to
-                                            this folder to a predefined approval or e-signing workflow.</div>
-                                    </div>
-                                    <div class="fv-row">
-                                        <div class="btn-group w-100" data-kt-buttons="true"
-                                            data-kt-buttons-target="[data-kt-button]">
-                                            <label class="btn btn-outline btn-active-success btn-color-muted active"
-                                                data-kt-button="true">
-                                                <input class="btn-check resolution_status_radio" type="radio"
-                                                    wire:model.live="resolution_status" checked="checked"
-                                                    value="Auto" />Auto
-                                                (inherit)
-                                            </label>
-                                            <label class="btn btn-outline btn-active-success btn-color-muted"
-                                                data-kt-button="true">
-                                                <input class="btn-check resolution_status_radio" type="radio"
-                                                    wire:model.live="resolution_status" value="Active" />Active
-                                            </label>
-                                            <label class="btn btn-outline btn-active-success btn-color-muted"
-                                                data-kt-button="true">
-                                                <input class="btn-check resolution_status_radio" type="radio"
-                                                    wire:model.live="resolution_status" value="Inactive" />Inactive
-                                            </label>
-                                        </div>
-                                    </div>
+                        <div class="modal-body">
+                            <p class="text-muted fs-7 mb-4">Template ini dipakai otomatis saat file diupload ke folder ini (trigger upload). Step dijalankan serial.</p>
+                            <div class="row g-3 mb-4">
+                                <div class="col-md-5">
+                                    <label class="form-label">Template name</label>
+                                    <input type="text" class="form-control form-control-solid" wire:model="workflow_template_name">
                                 </div>
-
-                                @if ($resolution_status == 'Active')
-                                    <div class="d-flex flex-column mb-5 fv-row">
-                                        <label class="fs-5 fw-semibold mb-2">Resolution</label>
-                                        <textarea class="form-control" rows="3" wire:model="approval_resolution" placeholder=""></textarea>
-                                    </div>
-
-                                    <div class="d-flex flex-column fv-row">
-                                        <h4 class="fs-5 fw-semibold text-gray-800">By emails</h4>
-                                        <div class="d-flex flex-column mb-10 fv-row">
-
-                                            <input type="text" class="form-control"
-                                                wire:model="approval_invited_emails" required
-                                                {{ $approval_group ? 'disabled' : '' }} />
-                                            {{-- <select wire:model="email" id="share_to_email" data-control="select2"
-                                                data-hide-search="true" data-placeholder="Select a email..."
-                                                class="form-select">
-                                                <option value="">Select a Email...</option>
-                                                <option value="hubungi.yogi@gmail.com">hubungi.yogi@gmail.com</option>
-                                                <option value="noreply.dev.std@gmail.com">noreply.dev.std@gmail.com
-                                                </option>
-                                                <option value="1">a@company.com</option>
-                                                <option value="2">b@company.com</option>
-                                                <option value="3">c@company.com</option>
-                                                <option value="4">d@company.com</option>
-                                            </select> --}}
-                                        </div>
-                                    </div>
-
-
-                                    <div class="d-flex flex-column fv-row">
-                                        <h4 class="fs-5 fw-semibold text-gray-800">By user group</h4>
-                                        <div class="d-flex flex-column mb-10 fv-row">
-                                            <select wire:model.live="approval_group" name="user_group"
-                                                id="approval_group" class="form-select form-select-solid">
-                                                <option value="">User group</option>
-                                                @foreach ($user_groups as $group)
-                                                    <option value="{{ $group->id }}">{{ $group->name }}</option>
-                                                @endforeach
-                                            </select>
-                                        </div>
-                                    </div>
-                                @endif
-
+                                <div class="col-md-3">
+                                    <label class="form-label">Type</label>
+                                    <select class="form-select form-select-solid" wire:model="workflow_template_type">
+                                        <option value="approval">Approval</option>
+                                        <option value="review">Review</option>
+                                        <option value="signature">Signature</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">Mode</label>
+                                    <select class="form-select form-select-solid" wire:model="workflow_template_resolution">
+                                        <option value="serial">Serial</option>
+                                        <option value="parallel">Parallel</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2 d-flex align-items-end">
+                                    <label class="form-check form-switch form-check-custom form-check-solid mb-3">
+                                        <input class="form-check-input" type="checkbox" wire:model="workflow_template_is_active" />
+                                        <span class="form-check-label">Active</span>
+                                    </label>
+                                </div>
                             </div>
 
-                            <div class="modal-footer">
-                                <button type="submit" class="btn btn-primary">Create</button>
+                            <div class="table-responsive">
+                                <table class="table table-row-dashed align-middle fs-7">
+                                    <thead><tr class="text-gray-500"><th>Step</th><th>Action</th><th>Assignee email</th><th class="w-50px"></th></tr></thead>
+                                    <tbody>
+                                        @foreach($workflow_steps as $i => $step)
+                                            <tr>
+                                                <td><input type="text" class="form-control form-control-sm form-control-solid" wire:model="workflow_steps.{{ $i }}.step_name" placeholder="Step name"></td>
+                                                <td>
+                                                    <select class="form-select form-select-sm form-select-solid" wire:model="workflow_steps.{{ $i }}.action_type">
+                                                        <option value="approve">Approve</option>
+                                                        <option value="review">Review</option>
+                                                        <option value="sign">Sign</option>
+                                                    </select>
+                                                </td>
+                                                <td><input type="email" class="form-control form-control-sm form-control-solid" wire:model="workflow_steps.{{ $i }}.assignee_email" placeholder="user@company.com"></td>
+                                                <td><button type="button" class="btn btn-sm btn-icon btn-light-danger" wire:click="removeWorkflowStep({{ $i }})"><i class="ki-duotone ki-trash fs-5"><span class="path1"></span><span class="path2"></span><span class="path3"></span><span class="path4"></span><span class="path5"></span></i></button></td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
                             </div>
-                        </form>
-
+                            @error('workflow_steps') <div class="text-danger fs-7">{{ $message }}</div> @enderror
+                            <button type="button" class="btn btn-sm btn-light-primary" wire:click="addWorkflowStep"><i class="ki-duotone ki-plus fs-4"></i> Add step</button>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                            <button type="button" class="btn btn-primary" wire:click="saveWorkflowTemplate">Save Template</button>
+                        </div>
                     </div>
                 </div>
             </div>
+            @endif
 
             {{-- Retention --}}
             <div wire:ignore.self class="modal fade" id="modal_retention" tabindex="-1" aria-hidden="true">
@@ -1090,6 +1113,251 @@
                 </div>
             </div>
 
+            {{-- Columns Modal (Fase 3) --}}
+            <div wire:ignore.self class="modal fade" id="modal_folder_columns" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h3 class="modal-title">Columns</h3>
+                            <button type="button" class="btn btn-icon btn-sm btn-active-light-primary" data-bs-dismiss="modal">
+                                <i class="ki-duotone ki-cross fs-1"><span class="path1"></span><span class="path2"></span></i>
+                            </button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="text-muted fs-7 mb-4">Pilih kolom yang ditampilkan untuk folder ini (tersimpan per user).</p>
+                            <div class="row g-2">
+                                @foreach($columnOptions as $key => $meta)
+                                    <div class="col-6">
+                                        <label class="form-check form-check-custom form-check-solid">
+                                            <input class="form-check-input" type="checkbox" wire:model="enabledColumns" value="{{ $key }}" @disabled(!empty($meta['locked']))>
+                                            <span class="form-check-label">{{ $meta['label'] ?? $key }}</span>
+                                        </label>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <div class="separator my-4"></div>
+                            <div class="row g-3">
+                                <div class="col-6">
+                                    <label class="form-label">Rows per page</label>
+                                    <select wire:model="perPage" class="form-select form-select-solid">
+                                        <option value="25">25</option>
+                                        <option value="50">50</option>
+                                        <option value="100">100</option>
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label">Default sort</label>
+                                    <select wire:model="sortBy" class="form-select form-select-solid">
+                                        <option value="name">Name</option>
+                                        <option value="updated_at">Last Modified</option>
+                                        <option value="document_number">Number</option>
+                                        <option value="due_date">Due Date</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                            <button type="button" class="btn btn-primary" wire:click="savePreferences" data-bs-dismiss="modal">Save</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @if($folder)
+            {{-- Folder Meta Modal (Fase 3) --}}
+            <div wire:ignore.self class="modal fade" id="modal_folder_meta" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h3 class="modal-title">Folder Metadata Schema</h3>
+                            <button type="button" class="btn btn-icon btn-sm btn-active-light-primary" data-bs-dismiss="modal">
+                                <i class="ki-duotone ki-cross fs-1"><span class="path1"></span><span class="path2"></span></i>
+                            </button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="text-muted fs-7 mb-4">Pilih metadata yang berlaku untuk folder <b>{{ $folder->name }}</b>. Metadata yang dipilih akan muncul di form upload dan bisa ditampilkan sebagai kolom.</p>
+                            <div class="table-responsive">
+                                <table class="table table-row-dashed align-middle fs-7">
+                                    <thead>
+                                        <tr class="text-gray-500 fw-semibold">
+                                            <th>Use</th>
+                                            <th>Metadata</th>
+                                            <th>Type</th>
+                                            <th>Required</th>
+                                            <th>Inherit to subfolders</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @forelse($availableMetadataDefs as $m)
+                                            @php
+                                                $mid = (string)$m['id'];
+                                            @endphp
+                                            <tr>
+                                                <td>
+                                                    <input type="checkbox" class="form-check-input" wire:model="folderMetaSelection.{{ $mid }}.enabled">
+                                                </td>
+                                                <td class="fw-semibold">{{ $m['name'] }}</td>
+                                                <td>{{ $m['field_type'] ?? 'text' }}</td>
+                                                <td>
+                                                    <input type="checkbox" class="form-check-input" wire:model="folderMetaSelection.{{ $mid }}.required">
+                                                </td>
+                                                <td>
+                                                    <input type="checkbox" class="form-check-input" wire:model="folderMetaSelection.{{ $mid }}.inherit">
+                                                </td>
+                                            </tr>
+                                        @empty
+                                            <tr><td colspan="5" class="text-muted">Belum ada definisi metadata. Buat dulu di menu Metadata.</td></tr>
+                                        @endforelse
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                            <button type="button" class="btn btn-primary" wire:click="saveFolderMetadataConfig" data-bs-dismiss="modal">Save</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Folder Numbering Modal (Fase 3) --}}
+            <div wire:ignore.self class="modal fade" id="modal_folder_numbering" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h3 class="modal-title">Numbering Rule</h3>
+                            <button type="button" class="btn btn-icon btn-sm btn-active-light-primary" data-bs-dismiss="modal">
+                                <i class="ki-duotone ki-cross fs-1"><span class="path1"></span><span class="path2"></span></i>
+                            </button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="text-muted fs-7 mb-4">Aturan nomor dokumen otomatis untuk file baru di folder ini.</p>
+                            <div class="mb-4">
+                                <label class="form-check form-switch form-check-custom form-check-solid">
+                                    <input class="form-check-input" type="checkbox" wire:model="numbering_is_active" />
+                                    <span class="form-check-label">Active</span>
+                                </label>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-6">
+                                    <label class="form-label">Prefix</label>
+                                    <input type="text" wire:model="numbering_prefix" class="form-control form-control-solid" placeholder="DOC" />
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label">Date format (PHP)</label>
+                                    <input type="text" wire:model="numbering_date_format" class="form-control form-control-solid" placeholder="Y / Ym / Ymd" />
+                                </div>
+                                <div class="col-4">
+                                    <label class="form-label">Separator</label>
+                                    <input type="text" wire:model="numbering_separator" class="form-control form-control-solid" />
+                                </div>
+                                <div class="col-4">
+                                    <label class="form-label">Padding</label>
+                                    <input type="number" min="2" max="10" wire:model="numbering_padding" class="form-control form-control-solid" />
+                                </div>
+                                <div class="col-4">
+                                    <label class="form-label">Next counter</label>
+                                    <input type="number" min="1" wire:model="numbering_next_counter" class="form-control form-control-solid" />
+                                </div>
+                            </div>
+                            <div class="bg-light rounded p-3 mt-4 fs-7">
+                                <span class="text-muted">Preview:</span>
+                                <span class="fw-bold">{{ collect([$numbering_prefix ?: null, $numbering_date_format ? now()->format($numbering_date_format) : null, str_pad((string)($numbering_next_counter ?: 1), max(2,(int)$numbering_padding), '0', STR_PAD_LEFT)])->filter()->implode($numbering_separator ?: '-') }}</span>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                            <button type="button" class="btn btn-primary" wire:click="saveNumberingRule" data-bs-dismiss="modal">Save</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            @endif
+
+            {{-- Folder Share Modal (Fase 4) --}}
+            <div wire:ignore.self class="modal fade" id="modal_folder_share" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h3 class="modal-title">Share Folder</h3>
+                            <button type="button" class="btn btn-icon btn-sm btn-active-light-primary" data-bs-dismiss="modal"><i class="ki-duotone ki-cross fs-1"><span class="path1"></span><span class="path2"></span></i></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="mb-4">
+                                <div class="fw-semibold">Folder: {{ $share_folder_name ?: ($folder->name ?? '-') }}</div>
+                                <div class="text-muted fs-7">Share folder access by email or public link. File-level access for shared users is granted via folder share (Fase 4).</div>
+                            </div>
+
+                            <div class="mb-6">
+                                <label class="form-label">Invite by email (comma separated)</label>
+                                <textarea class="form-control form-control-solid" rows="2" wire:model="share_folder_emails" placeholder="user1@company.com, user2@company.com"></textarea>
+                                @error('share_folder_emails') <div class="text-danger fs-7 mt-1">{{ $message }}</div> @enderror
+                                <div class="row g-2 mt-2">
+                                    <div class="col-6">
+                                        <select class="form-select form-select-solid" wire:model="share_folder_role">
+                                            <option value="Viewer">Viewer</option>
+                                            <option value="Editor">Editor</option>
+                                            <option value="Preview">Preview</option>
+                                            <option value="Download">Download</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6">
+                                        <x-datetime-picker wire:model="share_folder_expires_at" placeholder="Expires at (optional)" />
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-primary mt-3" wire:click="shareFolderByEmail">Send Share</button>
+                            </div>
+
+                            <div class="separator my-4"></div>
+
+                            <div>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <label class="form-label mb-0">Public link</label>
+                                    @if($share_folder_by_link)
+                                        <span class="badge badge-light-success">Active</span>
+                                    @else
+                                        <span class="badge badge-light">Not active</span>
+                                    @endif
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <select class="form-select form-select-solid" wire:model="share_folder_link_role">
+                                            <option value="Viewer">Viewer</option>
+                                            <option value="Download">Download</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6">
+                                        <x-datetime-picker wire:model="share_folder_link_expires_at" placeholder="Link expiry (optional)" />
+                                    </div>
+                                </div>
+                                <div class="d-flex gap-2 mt-3">
+                                    <button type="button" class="btn btn-sm btn-light-primary" wire:click="saveFolderShareLink">Generate / Update Link</button>
+                                    @if($share_folder_by_link)
+                                        <button type="button" class="btn btn-sm btn-light-danger" wire:click="revokeFolderShareLink">Revoke</button>
+                                    @endif
+                                </div>
+                                @if($share_folder_link_token)
+                                    @php
+                                        $folderShareUrl = route('public.share.folder', $share_folder_link_token);
+                                    @endphp
+                                    <div class="mt-3">
+                                        <label class="form-label fs-7">Share URL</label>
+                                        <div class="input-group input-group-sm">
+                                            <input type="text" class="form-control form-control-solid" readonly value="{{ $folderShareUrl }}">
+                                            <button class="btn btn-light" type="button" onclick="navigator.clipboard && navigator.clipboard.writeText('{{ $folderShareUrl }}')">Copy</button>
+                                        </div>
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             {{-- Share File Modal --}}
             <div wire:ignore.self class="modal fade" id="kt_modal_folder_share_file" tabindex="-1" aria-hidden="true">
                 <div class="modal-dialog modal-dialog-centered mw-650px">
@@ -1154,7 +1422,9 @@
                                 </div>
 
                                 @if ($share_by_link && ($share_by_link_token || $share_by_link_id))
-                                    @php($folderShareUrl = route('public.share.files', $share_by_link_token ?: $share_by_link_id))
+                                    @php
+                                        $folderShareUrl = route('public.share.files', $share_by_link_token ?: $share_by_link_id);
+                                    @endphp
                                     <div class="input-group">
                                         <input id="folder_share_link_input" type="text" readonly
                                             class="form-control form-control-solid" value="{{ $folderShareUrl }}" />

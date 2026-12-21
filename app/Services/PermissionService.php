@@ -42,6 +42,12 @@ class PermissionService
         if ($this->isAdmin($user) || $user->can('files.view')) {
             return true;
         }
+        if ((string) $file->created_by === (string) $user->id) {
+            return true;
+        }
+        if ($this->hasSharedFolderAccessToFile($user, $file, ['preview', 'download', 'viewer', 'editor'])) {
+            return true;
+        }
         return $this->hasSharedAccess($user, $file, ['preview', 'download', 'viewer', 'editor']);
     }
 
@@ -56,6 +62,12 @@ class PermissionService
     public function canManageFile(User $user, File $file): bool
     {
         if ($this->isAdmin($user) || $user->can('files.manage')) {
+            return true;
+        }
+        if ((string) $file->created_by === (string) $user->id) {
+            return true;
+        }
+        if ($this->hasSharedFolderAccessToFile($user, $file, ['editor'])) {
             return true;
         }
         return $this->hasSharedAccess($user, $file, ['editor']);
@@ -118,6 +130,24 @@ class PermissionService
         }
 
         return $query->where('created_by', $user->id);
+    }
+
+    private function hasSharedFolderAccessToFile(User $user, File $file, array $roles): bool
+    {
+        if (! $file->folder_id) return false;
+        $email = strtolower((string) $user->email);
+        $roles = array_map('strtolower', $roles);
+        return \App\Models\FolderShare::query()
+            ->where('folder_id', $file->folder_id)
+            ->whereNull('revoked_at')
+            ->where(function ($q) {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
+            ->whereIn(DB::raw('LOWER(role)'), $roles)
+            ->where(function ($q) use ($email) {
+                $q->whereRaw('LOWER(email) = ?', [$email]);
+            })
+            ->exists();
     }
 
     private function hasSharedAccess(User $user, File $file, array $roles): bool
