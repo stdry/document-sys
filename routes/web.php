@@ -31,7 +31,6 @@ Route::group(['prefix' => '/public', 'as' => 'public.', 'middleware' => ['thrott
     Route::get('share/{id}', [FileController::class, 'share_by_link'])->name('share.files');
     Route::get('file/download/{id}', [FileController::class, 'download'])->name('download.files');
     Route::get('file/preview/{id}', [FileController::class, 'preview'])->name('preview.files');
-    Route::get('file/approval/{id}', Approval::class)->name('approval.files');
 
     Route::get('ext/{id}', [FileController::class, 'file_preview'])->name('ext.preview.files'); // existing preview file for api call
     Route::get('tmp/{file}', [FileController::class, 'tmp_preview'])->name('tmp.preview.files'); // temporary preview file for api call
@@ -56,6 +55,7 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'verified']], functi
 
     Route::get('file/preview/{id}', [FileController::class, 'preview_admin'])->name('admin.preview.file')->middleware('permission:files.view');
     Route::get('file/version/{attachmentId}/download', [FileController::class, 'downloadVersion'])->name('admin.download.version')->middleware('permission:files.view');
+    Route::get('file/approval/{id}', Approval::class)->name('approval.files');
 
     Route::get('/dashboard', Dashboard::class)->name('dashboard');
     Route::get('/my-tasks', \App\Livewire\MyTasks::class)->name('my-tasks');

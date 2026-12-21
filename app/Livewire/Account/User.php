@@ -21,6 +21,8 @@ class User extends Component
     public $users, $tags;
     public $name, $email, $position;
     public $e_id, $e_name, $e_email, $e_position;
+    public string $filterRole = '';
+    public string $filterQuery = '';
 
     public $curent_link;
 
@@ -39,8 +41,34 @@ class User extends Component
         abort_unless(Auth::user() && Auth::user()->can('users.manage'), 403);
         $this->curent_link = Request::url();
 
-        $this->users = ModelsUser::get();
+        $this->applyFilters();
         $this->tags = Tag::pluck('name', 'id');
+    }
+
+    public function applyFilters(): void
+    {
+        $query = ModelsUser::with('roles');
+
+        if (trim($this->filterQuery) !== '') {
+            $q = trim($this->filterQuery);
+            $query->where(function ($sub) use ($q) {
+                $sub->where('name', 'like', "%{$q}%")
+                    ->orWhere('email', 'like', "%{$q}%");
+            });
+        }
+        if ($this->filterRole !== '') {
+            $role = $this->filterRole;
+            $query->whereHas('roles', fn ($rq) => $rq->where('name', $role));
+        }
+
+        $this->users = $query->orderBy('name')->get();
+    }
+
+    public function resetFilters(): void
+    {
+        $this->filterRole = '';
+        $this->filterQuery = '';
+        $this->applyFilters();
     }
 
     public function add_user()

@@ -27,35 +27,34 @@
             <div class="card card-flush">
                 <div class="card-header pt-8">
 
-                    <div class="card-title">
-                        <div class="d-flex align-items-center position-relative my-1">
+                    <div class="card-title w-100 w-md-auto">
+                        <div class="d-flex align-items-center position-relative my-1 w-100 w-md-auto">
                             <i class="ki-duotone ki-magnifier fs-1 position-absolute ms-6">
                                 <span class="path1"></span>
                                 <span class="path2"></span>
                             </i>
-                            <input type="text" data-kt-filemanager-table-filter="search"
-                                class="form-control form-control-solid w-250px ps-15"
+                            <input type="text" wire:model.live.debounce.300ms="query"
+                                class="form-control form-control-solid w-100 w-md-250px ps-15"
                                 placeholder="Search Files & Folders" />
-
                         </div>
                     </div>
 
-                    <div class="card-toolbar">
-                        <div class="d-flex justify-content-end align-items-center" data-kt-filemanager-table-toolbar="base">
-                            <div class="btn-group me-3" role="group" aria-label="View mode">
+                    <div class="card-toolbar w-100 w-md-auto mt-3 mt-md-0">
+                        <div class="d-flex justify-content-start justify-content-md-end align-items-center flex-wrap gap-2" data-kt-filemanager-table-toolbar="base">
+                            <div class="btn-group" role="group" aria-label="View mode">
                                 <button type="button" wire:click="setViewMode('list')"
                                     class="btn btn-sm {{ $viewMode === 'list' ? 'btn-primary' : 'btn-light-primary' }}">List</button>
                                 <button type="button" wire:click="setViewMode('grid')"
                                     class="btn btn-sm {{ $viewMode === 'grid' ? 'btn-primary' : 'btn-light-primary' }}">Grid</button>
                             </div>
-                            <button type="button" class="btn btn-sm btn-light-primary me-3" {{-- id="kt_file_manager_new_folder" --}}
+                            <button type="button" class="btn btn-sm btn-light-primary" {{-- id="kt_file_manager_new_folder" --}}
                                 data-bs-toggle="modal" data-bs-target="#kt_file_manager_new_folder">
                                 <i class="ki-solid ki-add-folder fs-2"></i>
                                 <span class="path1"></span>
                                 <span class="path2"></span>
                                 </i>New Folder</button>
 
-                            <button type="button" class="btn btn-sm btn-primary me-3"
+                            <button type="button" class="btn btn-sm btn-primary"
                                 wire:click="updateUploadFiles('Yes')">
                                 <i class="ki-solid ki-folder-up fs-2">
                                     <span class="path1"></span>
@@ -77,66 +76,51 @@
                                         <span class="path2"></span>
                                     </i>Filter</button>
 
-                                <div class="menu menu-sub menu-sub-dropdown w-250px w-md-300px" data-kt-menu="true"
+                                <div wire:ignore.self class="menu menu-sub menu-sub-dropdown w-250px w-md-300px" data-kt-menu="true"
                                     id="kt_menu_6678170cdb832">
                                     <div class="px-7 py-5">
                                         <div class="fs-5 text-gray-900 fw-bold">Filter Options</div>
                                     </div>
                                     <div class="separator border-gray-200"></div>
 
-
-                                    {{-- {!! Form::model(request()->all(), [
-                                        'method' => 'get',
-                                        'class' => 'form-inline visible hidden-xs',
-                                        'id' => 'filterForm',
-                                    ]) !!} --}}
-
                                     <div class="px-7 py-5">
-                                        <div class="mb-10">
-                                            <span class="form-label fw-semibold d-block">Status:</span>
-
-                                            <div class="form-group">
-                                                {{-- {!! Form::select(
-                                                    'status',
-                                                    [
-                                                        '0' => 'ALL',
-                                                        config('constants.STATUS.PENDING') => config('constants.STATUS.PENDING'),
-                                                        config('constants.STATUS.APPROVED') => config('constants.STATUS.APPROVED'),
-                                                        config('constants.STATUS.REJECT') => config('constants.STATUS.REJECT'),
-                                                    ],
-                                                    null,
-                                                    ['class' => 'form-control input-sm', 'id' => 'status'],
-                                                ) !!} --}}
-                                            </div>
+                                        <div class="mb-6">
+                                            <label for="folder_filter_status" class="form-label fw-semibold">Status:</label>
+                                            <select wire:model="filterStatus" id="folder_filter_status"
+                                                class="form-select form-select-sm form-select-solid">
+                                                <option value="">All Status</option>
+                                                <option value="PENDING">PENDING</option>
+                                                <option value="APPROVED">APPROVED</option>
+                                                <option value="REJECT">REJECT</option>
+                                            </select>
                                         </div>
-                                        <div class="mb-10">
-                                            <label for="tags" class="form-label fw-semibold">Tags:</label>
-
-                                            <div class="form-group">
-                                                <select class="form-control select2 input-sm" name="tags[]"
-                                                    id="tags"
-                                                    data-placeholder="Choose {{ config('settings.tags_label_singular') }}"
-                                                    multiple>
-                                                    @foreach ($tags as $tag)
-                                                        @canany(['read files', 'read files in tag ' . $tag->id])
-                                                            <option value="{{ $tag->id }}"
-                                                                {{ in_array($tag->id, request('tags', [])) ? 'selected' : '' }}>
-                                                                {{ $tag->name }}</option>
-                                                        @endcanany
-                                                    @endforeach
-                                                </select>
-                                            </div>
+                                        <div class="mb-6">
+                                            <label for="folder_filter_type" class="form-label fw-semibold">File Type:</label>
+                                            <select wire:model="filterType" id="folder_filter_type"
+                                                class="form-select form-select-sm form-select-solid">
+                                                <option value="">All Types</option>
+                                                <option value="pdf">PDF</option>
+                                                <option value="doc">DOC</option>
+                                                <option value="docx">DOCX</option>
+                                                <option value="xls">XLS</option>
+                                                <option value="xlsx">XLSX</option>
+                                                <option value="ppt">PPT</option>
+                                                <option value="pptx">PPTX</option>
+                                                <option value="jpg">JPG</option>
+                                                <option value="png">PNG</option>
+                                                <option value="txt">TXT</option>
+                                                <option value="zip">ZIP</option>
+                                            </select>
                                         </div>
 
-                                        <div class="d-flex justify-content-end">
-                                            <button type="reset"
-                                                class="btn btn-sm btn-light btn-active-light-primary me-2"
+                                        <div class="d-flex justify-content-end gap-2">
+                                            <button type="button" wire:click="resetFilters"
+                                                class="btn btn-sm btn-light btn-active-light-primary"
                                                 data-kt-menu-dismiss="true">Reset</button>
-                                            <button type="submit" class="btn btn-sm btn-primary"
+                                            <button type="button" wire:click="loadItems"
+                                                class="btn btn-sm btn-primary"
                                                 data-kt-menu-dismiss="true">Apply</button>
                                         </div>
-
-                                        {{-- {!! Form::close() !!} --}}
                                     </div>
                                 </div>
                             </div>
@@ -270,7 +254,7 @@
                     @endif
 
                     {{-- Breadcrumbs --}}
-                    <div class="d-flex flex-stack mt-8 mb-8">
+                    <div class="d-flex flex-stack flex-wrap gap-3 mt-8 mb-8">
                         <div class="badge badge-lg badge-light-primary">
                             <div class="d-flex align-items-center flex-wrap">
                                 <a href="{{ route('folder.index') }}" class="text-primary me-1">
@@ -339,6 +323,7 @@
                     @endif
 
                     @if ($viewMode === 'list')
+                    <div class="table-responsive">
                     <table id="kt_file_manager_list" data-kt-filemanager-table="folders"
                         class="table align-middle table-row-dashed fs-6 gy-5">
                         <thead>
@@ -728,8 +713,7 @@
                                 @if ($retention_status == 'Active')
                                     <div class="d-flex flex-column mb-5 fv-row">
                                         <label class="fs-5 fw-semibold mb-2">After</label>
-                                        <input wire:model="retention_date_end" type="datetime-local"
-                                            id="retention_date_end" class="form-control" required />
+                                        <x-datetime-picker wire:model="retention_date_end" id="retention_date_end" placeholder="Select retention date & time" required />
                                     </div>
 
                                     <div class="d-flex flex-column fv-row">
@@ -1141,8 +1125,7 @@
                                         </select>
                                     </div>
                                     <div class="col-md-6">
-                                        <input type="datetime-local" wire:model="share_by_email_expires_at"
-                                            class="form-control form-control-solid" />
+                                        <x-datetime-picker wire:model="share_by_email_expires_at" placeholder="Expiration date & time" />
                                     </div>
                                 </div>
                                 <button type="submit" class="btn btn-primary btn-sm">Send Share Email</button>
@@ -1166,8 +1149,7 @@
                                         </select>
                                     </div>
                                     <div class="col-md-4">
-                                        <input type="datetime-local" wire:model.live="share_by_link_expires_at"
-                                            class="form-control form-control-sm form-control-solid" />
+                                        <x-datetime-picker wire:model.live="share_by_link_expires_at" class="form-control-sm" placeholder="Expiration date & time" />
                                     </div>
                                 </div>
 

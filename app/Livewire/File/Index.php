@@ -44,6 +44,8 @@ class Index extends Component
 
     // Modal approval
     public $approval_resolution, $approval_invited_emails, $approval_by_email_expiration, $approval_by_email_expires_at;
+    public $activeWorkflow = null;
+    public $workflowTasks = [];
 
     // Modal ESign
     public $esign_x = 400, $esign_y = 700, $esign_signature_option = 0, $esign_signature_file, $esign_signature_file_url;
@@ -267,6 +269,13 @@ class Index extends Component
         ]);
     }
 
+    public function updatedShareByEmailExpiration($value): void
+    {
+        if (! $value) {
+            $this->share_by_email_expires_at = null;
+        }
+    }
+
     public function share_by_email()
     {
         abort_unless(Gate::allows('share', $this->file), 403);
@@ -289,6 +298,12 @@ class Index extends Component
                 $invitedEmails = array_filter(array_map('trim', explode(',', (string) $group->emails)));
             }
 
+            if ($this->share_by_email_expiration) {
+                $this->validate([
+                    'share_by_email_expires_at' => 'required|date|after:now',
+                ]);
+            }
+
             $shareService = app(ShareService::class);
             $audit = app(AuditService::class);
 
@@ -306,7 +321,9 @@ class Index extends Component
                     $share->token = $shareService->generateToken();
                     $share->email = strtolower($email);
                     $share->role = $this->share_by_email_role;
-                    $share->expires_at = $this->share_by_email_expires_at ? Carbon::parse($this->share_by_email_expires_at) : null;
+                    $share->expires_at = ($this->share_by_email_expiration && $this->share_by_email_expires_at)
+                        ? Carbon::parse($this->share_by_email_expires_at)
+                        : null;
                     // Optional columns (present in hardened schema)
                     if (\Schema::hasColumn($share->getTable(), 'created_by')) {
                         $share->created_by = Auth::id();
@@ -316,13 +333,15 @@ class Index extends Component
                     }
                     $share->save();
 
+                    $shareUrl = route('public.share.files', $share->token ?: $share->id);
                     $data = [
                         'subject' => 'Share Document: ' . $this->file->name,
                         'title' => 'Share Document',
                         'body' => 'A document has been shared with you.',
                         'document_name' => $this->file->name,
                         'file_name' => $this->file->name,
-                        'share_id' => $share->token,
+                        'share_id' => $share->token ?: $share->id,
+                        'link' => $shareUrl,
                         'role' => $share->role,
                     ];
 
@@ -362,9 +381,17 @@ class Index extends Component
         $shareService = app(ShareService::class);
 
         try {
+            if ($this->share_by_link && $this->share_by_link_expiration) {
+                $this->validate([
+                    'share_by_link_expires_at' => 'required|date|after:now',
+                ]);
+            }
+
             DB::beginTransaction();
             if ($this->share_by_link) {
-                $expiresAt = $this->share_by_link_expires_at ? Carbon::parse($this->share_by_link_expires_at) : null;
+                $expiresAt = $this->share_by_link_expiration && $this->share_by_link_expires_at
+                    ? Carbon::parse($this->share_by_link_expires_at)
+                    : null;
                 $share = $shareService->createOrUpdatePublicLink(
                     $this->file,
                     $this->share_by_link_role ?: 'Preview',
@@ -373,6 +400,7 @@ class Index extends Component
                 );
                 $this->share_by_link_id = $share->id;
                 $this->share_by_link_token = $share->token;
+                $this->share_by_link_expiration = (bool) $share->expires_at;
 
                 app(AuditService::class)->log("Created/updated public share link for {$this->file->name}", [
                     'event_type' => 'share.link_updated',
@@ -386,6 +414,12 @@ class Index extends Component
                 }
                 $this->share_by_link_id = null;
                 $this->share_by_link_token = null;
+                $this->share_by_link_expires_at = null;
+                $this->share_by_link_expiration = false;
+            } else {
+                $this->share_by_link_token = null;
+                $this->share_by_link_expires_at = null;
+                $this->share_by_link_expiration = false;
             }
             DB::commit();
             session()->flash('success', $this->share_by_link ? 'Public link updated.' : 'Public link revoked.');
@@ -409,6 +443,36 @@ class Index extends Component
         }
     }
 
+    public function updatedShareByLinkExpiration($value): void
+    {
+        if (! $value) {
+            $this->share_by_link_expires_at = null;
+        }
+
+        if ($this->share_by_link && (! $value || $this->share_by_link_expires_at)) {
+            $this->updatedShareByLink();
+        }
+    }
+
+    public function loadWorkflowState(): void
+    {
+        $this->file->load(['latestWorkflowInstance.tasks', 'latestWorkflowInstance.starter']);
+        $this->activeWorkflow = $this->file->latestWorkflowInstance;
+        $this->workflowTasks = $this->activeWorkflow ? $this->activeWorkflow->tasks : collect();
+
+        // Keep file approval_status in sync with the latest workflow state (covers auto-triggered workflows).
+        $mapped = match ($this->activeWorkflow?->status) {
+            'in_progress' => 'Waiting Approval',
+            'approved' => 'Approved',
+            'rejected' => 'Rejected',
+            'acknowledged' => 'Acknowledged',
+            default => null,
+        };
+        if ($mapped && $this->file->approval_status !== $mapped) {
+            $this->file->forceFill(['approval_status' => $mapped])->save();
+        }
+    }
+
     public function start_approval()
     {
         abort_unless(Gate::allows('share', $this->file), 403);
@@ -417,34 +481,71 @@ class Index extends Component
                 'approval_invited_emails' => 'required|min:5',
             ]);
 
-            $invitedEmails = array_filter(array_map('trim', explode(',', (string) $this->approval_invited_emails)));
-            if (! empty($invitedEmails)) {
-                DB::beginTransaction();
-                foreach ($invitedEmails as $email) {
-                    if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                        continue;
-                    }
-                    $data = [
-                        'subject' => 'Approval Request: ' . $this->file->name,
-                        'title' => 'Approval Request',
-                        'body' => 'Please review and approve this document.',
-                        'document_name' => $this->file->name,
-                        'file_name' => $this->file->name,
-                        'share_id' => $this->file->id,
-                    ];
-
-                    Mail::to($email)->send(new ApprovalFile($data));
-
-                    app(AuditService::class)->log("Requested approval for {$this->file->name} from {$email}", [
-                        'event_type' => 'approval.requested',
-                        'subject' => $this->file,
-                        'file_id' => $this->file->id,
-                    ]);
-                }
-                DB::commit();
+            $this->loadWorkflowState();
+            if ($this->activeWorkflow && $this->activeWorkflow->status === 'in_progress') {
+                session()->flash('error', 'Masih ada workflow approval yang sedang berjalan untuk file ini.');
+                return;
             }
 
-            $this->flash('success', 'Approval request sent!', [
+            $invitedEmails = collect(explode(',', (string) $this->approval_invited_emails))
+                ->map(fn ($email) => strtolower(trim((string) $email)))
+                ->filter(fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL))
+                ->unique()
+                ->values()
+                ->all();
+
+            if (empty($invitedEmails)) {
+                session()->flash('error', 'Masukkan minimal 1 email approver yang valid.');
+                return;
+            }
+
+            $steps = collect($invitedEmails)->map(function ($email, $index) {
+                $user = \App\Models\User::where('email', $email)->first();
+                return [
+                    'step_name' => 'Approval ' . ($index + 1),
+                    'assignee_id' => $user?->id,
+                    'assignee_email' => $email,
+                    'action_type' => 'approve',
+                ];
+            })->all();
+
+            $instance = app(\App\Services\WorkflowService::class)->startWorkflow(
+                $this->file,
+                $steps,
+                Auth::user(),
+                'approval',
+                null,
+                null,
+                $this->approval_resolution
+            );
+
+            foreach ($invitedEmails as $email) {
+                $data = [
+                    'subject' => 'Approval Request: ' . $this->file->name,
+                    'title' => 'Approval Request',
+                    'body' => 'Please review and approve this document.',
+                    'document_name' => $this->file->name,
+                    'file_name' => $this->file->name,
+                    'share_id' => $this->file->id,
+                    'approval_url' => route('approval.files', $this->file->id),
+                    'resolution' => $this->approval_resolution,
+                ];
+
+                Mail::to($email)->send(new ApprovalFile($data));
+
+                app(AuditService::class)->log("Requested approval for {$this->file->name} from {$email}", [
+                    'event_type' => 'approval.requested',
+                    'subject' => $this->file,
+                    'file_id' => $this->file->id,
+                    'metadata' => ['workflow_instance_id' => $instance->id, 'email' => $email],
+                ]);
+            }
+
+            $this->approval_invited_emails = '';
+            $this->approval_resolution = '';
+            $this->loadWorkflowState();
+
+            $this->flash('success', 'Approval workflow started!', [
                 'position' => 'top-end',
                 'timer' => 3000,
                 'toast' => true,

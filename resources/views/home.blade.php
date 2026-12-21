@@ -10,7 +10,9 @@
     <meta property="og:title" content="DMS" />
 
     <meta property="og:site_name" content="DMS" />
-    <link rel="shortcut icon" href="{{ asset('metronic_8.2.6/media/logos/favicon.ico') }}" />
+    <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}" />
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/icons/icon-32x32.png') }}" />
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/icons/apple-touch-icon.png') }}" />
 
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,400,500,600,700" />
     <link href="{{ asset('metronic_8.2.6/plugins/global/plugins.bundle.css') }}" rel="stylesheet" type="text/css" />
@@ -64,9 +66,10 @@
                 <div class="d-flex flex-column position-lg-fixed top-0 bottom-0 w-lg-350px w-xl-500px scroll-y bgi-size-cover bgi-position-center"
                     style="background-image: url({{ asset('metronic_8.2.6/media/misc/auth-bg.png') }})">
                     <div class="d-flex flex-center py-10 py-lg-20 mt-lg-20">
-                        <a href="/metronic8/demo1/index.html">
-                            <img alt="Logo" src="{{ asset('metronic_8.2.6/media/logos/custom-1.png') }}"
-                                class="h-70px" />
+                        <a href="{{ route('home') }}" class="d-flex align-items-center gap-3 text-decoration-none">
+                            <img alt="{{ config('app.name', 'Docsys') }}" src="{{ asset('images/icons/icon-192x192.png') }}"
+                                class="h-60px" />
+                            <span class="fs-2hx fw-bold text-white">{{ config('app.name', 'Docsys') }}</span>
                         </a>
                     </div>
 

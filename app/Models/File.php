@@ -145,7 +145,8 @@ class File extends Model
 
     public function latestWorkflowInstance()
     {
-        return $this->hasOne(WorkflowInstance::class, 'file_id', 'id')->latestOfMany();
+        // Avoid latestOfMany() here: PostgreSQL cannot MAX(uuid) when the UUID PK is used as tie-breaker.
+        return $this->hasOne(WorkflowInstance::class, 'file_id', 'id')->orderByDesc('created_at');
     }
 
     // public function related_documents()

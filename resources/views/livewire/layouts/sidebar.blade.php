@@ -12,8 +12,9 @@
             </div>
         </div>
         <div class="d-flex align-items-center flex-grow-1 flex-lg-grow-0">
-            <a href="index.html" class="d-lg-none">
-                <img alt="Logo" src="{{ asset('metronic_8.2.6/media/logos/default-small.svg') }}" class="h-30px" />
+            <a href="{{ route('home') }}" class="d-lg-none d-flex align-items-center text-decoration-none gap-2">
+                <img alt="{{ config('app.name', 'Docsys') }}" src="{{ asset('images/icons/icon-192x192.png') }}" class="h-30px w-30px" />
+                <span class="fw-bold fs-4 text-gray-900">{{ config('app.name', 'Docsys') }}</span>
             </a>
         </div>
         <div class="d-flex align-items-stretch justify-content-between flex-lg-grow-1" id="kt_app_header_wrapper">
@@ -221,7 +222,7 @@
                             <a href="{{ route('profile.edit') }}" class="menu-link px-5">Profile</a>
                         </div>
                         <div class="menu-item px-5">
-                            <a href="{!! url('/logout') !!}" class="menu-link px-5""
+                            <a href="{!! url('/logout') !!}" class="menu-link px-5"
                                 onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
                                 Sign out
                             </a>

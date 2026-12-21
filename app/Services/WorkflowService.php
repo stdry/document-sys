@@ -64,9 +64,7 @@ class WorkflowService
                 ]);
             }
 
-            if ($file->isFillable('approval_status')) {
-                $file->forceFill(['approval_status' => 'Waiting Approval'])->save();
-            }
+            $file->forceFill(['approval_status' => 'Waiting Approval'])->save();
 
             $this->audit->log("Started {$type} workflow for {$file->name}", [
                 'event_type' => 'workflow.started',

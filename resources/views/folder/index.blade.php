@@ -42,7 +42,7 @@
                                     <span class="path2"></span>
                                 </i>
                                 <input type="text" data-kt-filemanager-table-filter="search"
-                                    class="form-control form-control-solid w-250px ps-15"
+                                    class="form-control form-control-solid w-100 w-md-250px ps-15"
                                     placeholder="Search Files & Folders" />
 
                                 {{-- {!! Form::text('search', null, [
@@ -54,7 +54,7 @@
                         </div>
 
                         <div class="card-toolbar">
-                            <div class="d-flex justify-content-end" data-kt-filemanager-table-toolbar="base">
+                            <div class="d-flex justify-content-start justify-content-md-end flex-wrap gap-2" data-kt-filemanager-table-toolbar="base">
                                 <button type="button" class="btn btn-sm btn-light-primary me-3" {{-- id="kt_file_manager_new_folder" --}}
                                     data-bs-toggle="modal" data-bs-target="#kt_file_manager_new_folder">
                                     <i class="ki-solid ki-add-folder fs-2"></i>
@@ -131,7 +131,7 @@
                                                 </div>
                                             </div>
 
-                                            <div class="d-flex justify-content-end">
+                                            <div class="d-flex justify-content-start justify-content-md-end flex-wrap gap-2">
                                                 <button type="reset"
                                                     class="btn btn-sm btn-light btn-active-light-primary me-2"
                                                     data-kt-menu-dismiss="true">Reset</button>
@@ -248,7 +248,7 @@
                                         </td>
                                         <td>{{ formatDateTime($folder->updated_at) }}</td>
                                         <td class="text-end" data-kt-filemanager-table="action_dropdown">
-                                            <div class="d-flex justify-content-end">
+                                            <div class="d-flex justify-content-start justify-content-md-end flex-wrap gap-2">
                                                 <div class="ms-2" data-kt-filemanger-table="copy_link">
                                                     <button type="button"
                                                         class="btn btn-sm btn-icon btn-light btn-active-light-primary"
@@ -368,7 +368,7 @@
                                         </td>
                                         <td>{{ formatDateTime($file->updated_at) }}</td>
                                         <td class="text-end" data-kt-filemanager-table="action_dropdown">
-                                            <div class="d-flex justify-content-end">
+                                            <div class="d-flex justify-content-start justify-content-md-end flex-wrap gap-2">
                                                 <div class="ms-2" data-kt-filemanger-table="copy_link">
                                                     <button type="button"
                                                         class="btn btn-sm btn-icon btn-light btn-active-light-primary"
@@ -487,7 +487,7 @@
                 </div>
 
                 <div class="d-none" data-kt-filemanager-template="action">
-                    <div class="d-flex justify-content-end">
+                    <div class="d-flex justify-content-start justify-content-md-end flex-wrap gap-2">
                         <div class="ms-2" data-kt-filemanger-table="copy_link">
                             <button type="button" class="btn btn-sm btn-icon btn-light btn-active-light-primary"
                                 data-kt-menu-trigger="click" data-kt-menu-placement="bottom-end">

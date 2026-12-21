@@ -40,9 +40,9 @@
                         </div>
                     @endif
 
-                    <div class="d-flex align-items-center">
+                    <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center gap-3">
                         @if ($search_on != 'ocr')
-                            <div class="position-relative w-md-400px me-md-2">
+                            <div class="position-relative w-100 w-md-400px">
                                 <i
                                     class="ki-duotone ki-magnifier fs-3 text-gray-500 position-absolute top-50 translate-middle ms-6">
                                     <span class="path1"></span>
@@ -53,11 +53,11 @@
                             </div>
                         @endif
 
-                        <div class="d-flex align-items-center">
+                        <div class="d-flex align-items-center flex-wrap gap-2">
                             @if ($search_on != 'ocr')
-                                <button wire:click="setTables" class="btn btn-primary me-5">Search term</button>
+                                <button wire:click="setTables" class="btn btn-primary">Search term</button>
                             @endif
-                            <button wire:click="advancedSearch" class="btn btn-link">Advanced
+                            <button wire:click="advancedSearch" class="btn btn-link px-0 px-md-2">Advanced
                                 Search</button>
                         </div>
                     </div>
@@ -77,13 +77,11 @@
                                 </div>
                                 <div class="col-md-4">
                                     <label class="fs-6 form-label fw-bold text-gray-900">Date Start</label>
-                                    <input wire:model="filter_date_start" type="date"
-                                        class="form-control form-control-solid" />
+                                    <x-date-picker wire:model="filter_date_start" placeholder="Start date" />
                                 </div>
                                 <div class="col-md-4">
                                     <label class="fs-6 form-label fw-bold text-gray-900">Date End</label>
-                                    <input wire:model="filter_date_end" type="date"
-                                        class="form-control form-control-solid" />
+                                    <x-date-picker wire:model="filter_date_end" placeholder="End date" />
                                 </div>
                             </div>
                             <div class="d-flex justify-content-end gap-2 mt-6">
@@ -120,11 +118,12 @@
                 <div class="card card-flush">
                     <div class="card-body pt-0">
                         <div class="table-responsive">
+                            <div class="table-responsive">
                             <table class="table align-middle table-row-dashed fs-6 gy-5">
                                 <thead>
                                     <tr class="text-start text-gray-500 fw-bold fs-7 text-uppercase gs-0 align-middle">
                                         <th class="min-w-250px">
-                                            <div class="d-flex align-items-center gap-3">
+                                            <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-2 gap-sm-3">
                                                 <span>Name</span>
                                                 <select wire:model.live="sort_by_name"
                                                     class="form-select form-select-sm form-select-solid w-100px">
@@ -135,7 +134,7 @@
                                         </th>
                                         <th class="min-w-100px">Type</th>
                                         <th class="min-w-160px">
-                                            <div class="d-flex align-items-center gap-3">
+                                            <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-2 gap-sm-3">
                                                 <span>Date</span>
                                                 <select wire:model.live="sort_by_date"
                                                     class="form-select form-select-sm form-select-solid w-100px">
@@ -263,6 +262,7 @@
 
                                 </tbody>
                             </table>
+                        </div>
                         </div>
                     </div>
                 </div>

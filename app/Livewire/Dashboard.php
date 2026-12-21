@@ -10,6 +10,7 @@ use App\Models\Folder;
 use App\Models\WorkflowInstance;
 use App\Models\WorkflowTask;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
 class Dashboard extends Component
@@ -20,13 +21,20 @@ class Dashboard extends Component
 
     public function mount()
     {
-        $this->duplicate = Activity::where('activity', 'like', '%Duplicated%')->count();
-        $this->pendingWorkflows = WorkflowInstance::where('status', 'in_progress')->count();
-        $this->workflow = $this->pendingWorkflows
-            + File::where('approval_status', 'Waiting Approval')->count()
-            + Folder::where('approval_status', 'Waiting Approval')->count();
+        $user = Auth::user();
+        $myPendingQuery = WorkflowTask::where('status', 'pending');
+        if ($user && ! $user->hasRole('admin')) {
+            $myPendingQuery->where(function ($q) use ($user) {
+                $q->where('assignee_id', $user->id)
+                    ->orWhere('assignee_email', $user->email);
+            });
+        }
 
-        $this->overdueTasks = WorkflowTask::where('status', 'pending')
+        $this->duplicate = Activity::where('activity', 'like', '%Duplicated%')->count();
+        $this->pendingWorkflows = (clone $myPendingQuery)->count();
+        $this->workflow = $this->pendingWorkflows;
+
+        $this->overdueTasks = (clone $myPendingQuery)
             ->whereNotNull('due_at')
             ->where('due_at', '<', now())
             ->count();

@@ -9,7 +9,9 @@
 
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="shortcut icon" href="{{ asset('metronic_8.2.6/media/logos/favicon.ico') }}" />
+    <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}" />
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/icons/icon-32x32.png') }}" />
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/icons/apple-touch-icon.png') }}" />
 
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,400,500,600,700" />
 
@@ -51,33 +53,29 @@
                 background-image: url('{{ asset('metronic_8.2.6/media/auth/bg10-dark.jpeg') }}');
             }
         </style>
-        <div class="d-flex flex-column flex-lg-row flex-column-fluid">
-            <div class="d-flex flex-lg-row-fluid">
-                <div class="d-flex flex-column flex-center pb-0 pb-lg-10 p-10 w-100">
-                    <img class="theme-light-show mx-auto mw-100 w-150px w-lg-300px mb-10 mb-lg-20"
-                        src="{{ asset('metronic_8.2.6/media/auth/agency.png') }}" alt="" />
-                    <img class="theme-dark-show mx-auto mw-100 w-150px w-lg-300px mb-10 mb-lg-20"
-                        src="{{ asset('metronic_8.2.6/media/auth/agency-dark.png') }}" alt="" />
-                    <h1 class="text-gray-800 fs-2qx fw-bold text-center mb-7">Fast, Efficient and Productive</h1>
-                    <div class="text-gray-600 fs-base text-center fw-semibold">In this kind of post,
-                        <a href="#" class="opacity-75-hover text-primary me-1">the blogger</a>introduces a person
-                        they’ve interviewed
-                        <br />and provides some background information about
-                        <a href="#" class="opacity-75-hover text-primary me-1">the interviewee</a>and their
-                        <br />work following this is a transcript of the interview.
+        <div class="d-flex flex-column flex-lg-row flex-column-fluid min-vh-100">
+            <div class="d-none d-lg-flex flex-lg-row-fluid">
+                <div class="d-flex flex-column flex-center pb-10 p-10 w-100">
+                    <img class="mx-auto mw-100 w-150px w-lg-200px mb-10"
+                        src="{{ asset('images/icons/icon-512x512.png') }}" alt="Docsys Logo" />
+                    <h1 class="text-gray-800 fs-2qx fw-bold text-center mb-4">Fast, Secure &amp; Organized</h1>
+                    <div class="text-gray-600 fs-base text-center fw-semibold mw-500px">
+                        Manage, share, preview, and approve your team documents in one centralized workspace with {{ config('app.name', 'Docsys') }}.
                     </div>
                 </div>
             </div>
-            <div class="d-flex flex-column-fluid flex-lg-row-auto justify-content-center justify-content-lg-end p-12">
-                <div class="bg-body d-flex flex-column flex-center rounded-4 w-md-600px p-10">
-                    <div class="d-flex flex-center flex-column align-items-stretch h-lg-100 w-md-400px">
-                        <div class="d-flex flex-center flex-column flex-column-fluid pb-15 pb-lg-20">
+            <div class="d-flex flex-column-fluid flex-lg-row-auto justify-content-center align-items-center justify-content-lg-end p-4 p-sm-8 p-lg-12">
+                <div class="bg-body d-flex flex-column flex-center rounded-4 w-100 w-md-500px w-lg-600px p-6 p-sm-10 shadow-sm">
+                    <div class="d-flex flex-center flex-column align-items-stretch h-lg-100 w-100 mw-400px">
+                        <div class="d-flex flex-center flex-column flex-column-fluid py-6 py-lg-10">
                             <form class="form w-100" method="POST" action="{{ route('login') }}">
                                 @csrf
 
-                                <div class="text-center mb-11">
-                                    <h1 class="text-gray-900 fw-bolder mb-3">Sign In</h1>
-                                    <div class="text-gray-500 fw-semibold fs-6">Document System</div>
+                                <div class="text-center mb-8 mb-lg-11">
+                                    <img src="{{ asset('images/icons/icon-192x192.png') }}" alt="Docsys"
+                                        class="h-60px mb-4 d-lg-none" />
+                                    <h1 class="text-gray-900 fw-bolder mb-2">Sign In</h1>
+                                    <div class="text-gray-500 fw-semibold fs-6">{{ config('app.name', 'Docsys') }} Document System</div>
                                 </div>
                                 <x-auth-session-status class="mb-4" :status="session('status')" />
 

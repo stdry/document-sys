@@ -1,227 +1,206 @@
 <div class="d-flex flex-column flex-column-fluid">
-    <div id="kt_app_content" class="app-content flex-column-fluid mt-10">
+    <div id="kt_app_toolbar" class="app-toolbar py-3 py-lg-6">
+        <div id="kt_app_toolbar_container" class="app-container container-xxl d-flex flex-stack">
+            <div class="page-title d-flex flex-column justify-content-center flex-wrap me-3">
+                <h1 class="page-heading text-gray-900 fw-bold fs-3 my-0">Dashboard</h1>
+                <span class="text-muted fs-7 fw-semibold mt-1">Overview of documents, workflows, storage, and activity</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <a href="{{ route('folder.index') }}" class="btn btn-sm btn-primary">
+                    <i class="ki-duotone ki-folder fs-4 me-1"><span class="path1"></span><span class="path2"></span></i>
+                    Browse Documents
+                </a>
+                <a href="{{ route('search') }}" class="btn btn-sm btn-light-primary">
+                    <i class="ki-duotone ki-magnifier fs-4 me-1"><span class="path1"></span><span class="path2"></span></i>
+                    Search
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div id="kt_app_content" class="app-content flex-column-fluid">
         <div id="kt_app_content_container" class="app-container container-xxl">
 
-            <div class="row g-5 gx-xl-10 mb-5 mb-xl-10">
-
-                <div class="col-xl-4">
-                    <div class="card card-flush bgi-no-repeat bgi-size-contain bgi-position-x-end h-xl-100"
-                        style="background-color: #F1416C;background-image:url('{{ asset('metronic_8.2.6/media/svg/shapes/wave-bg-purple.svg') }}')">
-                        <div class="card-header pt-5 mb-3">
-                            <div class="d-flex flex-center rounded-circle h-80px w-80px"
-                                style="border: 1px dashed rgba(255, 255, 255, 0.4);background-color: #F1416C">
-                                <i class="fas fa-copy text-white fs-2qx lh-0">
-                                    <span class="path1"></span>
-                                    <span class="path2"></span>
-                                    <span class="path3"></span>
-                                    <span class="path4"></span>
-                                    <span class="path5"></span>
-                                    <span class="path6"></span>
-                                    <span class="path7"></span>
-                                    <span class="path8"></span>
-                                </i>
+            {{-- Primary KPI Cards --}}
+            <div class="row g-5 g-xl-6 mb-6">
+                <div class="col-sm-6 col-xl-3">
+                    <a href="{{ route('folder.index') }}" class="card card-flush h-100 hover-elevate-up text-decoration-none">
+                        <div class="card-body d-flex flex-column justify-content-between">
+                            <div class="d-flex align-items-center justify-content-between mb-3">
+                                <span class="text-gray-600 fw-semibold fs-6">Total Files</span>
+                                <span class="symbol symbol-40px">
+                                    <span class="symbol-label bg-light-primary">
+                                        <i class="ki-duotone ki-document fs-2 text-primary"><span class="path1"></span><span class="path2"></span></i>
+                                    </span>
+                                </span>
                             </div>
-                        </div>
-                        <div class="card-body d-flex align-items-end mb-3">
-                            <div class="d-flex align-items-center">
-                                <span class="fs-4hx text-white fw-bold me-6">{{ $duplicate }}</span>
-                                <div class="fw-bold fs-6 text-white">
-                                    <span class="d-block">Duplicate</span>
-                                    {{-- <span class="">Calls</span> --}}
-                                </div>
-                            </div>
-                        </div>
-                        <div class="card-footer"
-                            style="border-top: 1px solid rgba(255, 255, 255, 0.3);background: rgba(0, 0, 0, 0.15);">
-                            <div class="fw-bold text-white py-2">
-                                <span class="fs-1 d-block">{{ $duplicate }}</span>
-                                <span class="opacity-50">Duplicate found</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-xl-4">
-                    <div class="card card-flush bgi-no-repeat bgi-size-contain bgi-position-x-end h-xl-100"
-                        style="background-color: #7239EA;background-image:url('{{ asset('metronic_8.2.6/media/svg/shapes/wave-bg-red.svg') }}')">
-                        <div class="card-header pt-5 mb-3">
-                            <div class="d-flex flex-center rounded-circle h-80px w-80px"
-                                style="border: 1px dashed rgba(255, 255, 255, 0.4);background-color: #7239EA">
-                                <i class="fas fa-handshake text-white fs-2qx lh-0">
-                                    <span class="path1"></span>
-                                    <span class="path2"></span>
-                                    <span class="path3"></span>
-                                    <span class="path4"></span>
-                                    <span class="path5"></span>
-                                    <span class="path6"></span>
-                                    <span class="path7"></span>
-                                    <span class="path8"></span>
-                                </i>
-                            </div>
-                        </div>
-                        <div class="card-body d-flex align-items-end mb-3">
-                            <div class="d-flex align-items-center">
-                                <span class="fs-4hx text-white fw-bold me-6">{{ $workflow }}</span>
-                                <div class="fw-bold fs-6 text-white">
-                                    <span class="d-block">Workflow</span>
-                                    {{-- <span class="">Calls</span> --}}
-                                </div>
-                            </div>
-                        </div>
-                        <div class="card-footer"
-                            style="border-top: 1px solid rgba(255, 255, 255, 0.3);background: rgba(0, 0, 0, 0.15);">
-                            <div class="fw-bold text-white py-2">
-                                <span class="fs-1 d-block">{{ $workflow }}</span>
-                                <span class="opacity-50">Awaiting decision</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- <div class="col-xl-4">
-                    <a href="#">
-                        <div class="card card-flush bgi-no-repeat bgi-size-contain bgi-position-x-end h-xl-100"
-                            style="background-color: #F1416C;background-image:url('assets/media/svg/shapes/wave-bg-red.svg')">
-                            <div class="card-header pt-5 mb-3">
-                                <div class="d-flex flex-center rounded-circle h-80px w-80px"
-                                    style="border: 1px dashed rgba(255, 255, 255, 0.4);background-color: #F1416C">
-                                    <i class="fas fa-copy text-white fs-2qx lh-0"></i>
-                                </div>
-                            </div>
-                            <div class="card-body d-flex align-items-end mb-3">
-                                <div class="d-flex align-items-center">
-                                    <span class="fs-4hx text-white fw-bold me-6">Duplicate</span>
-                                </div>
-                            </div>
-                            <div class="card-footer"
-                                style="border-top: 1px solid rgba(255, 255, 255, 0.3);background: #dedcdc26;">
-                                <div class="fw-bold text-white py-2">
-                                    <span class="fs-1 d-block">{{ $duplicate }}</span>
-                                    <span class="opacity-50">Duplicate found</span>
-                                </div>
+                            <div>
+                                <div class="fs-2hx fw-bold text-gray-900">{{ number_format($all_files ?? 0) }}</div>
+                                <div class="text-muted fs-7 mt-1">View all documents &rarr;</div>
                             </div>
                         </div>
                     </a>
                 </div>
 
-                <div class="col-xl-4">
-                    <a href="#">
-                        <div class="card card-flush bgi-no-repeat bgi-size-contain bgi-position-x-end h-xl-100"
-                            style="background-color: #7239EA;background-image:url('assets/media/svg/shapes/wave-bg-purple.svg')">
-                            <div class="card-header pt-5 mb-3">
-                                <div class="d-flex flex-center rounded-circle h-80px w-80px"
-                                    style="border: 1px dashed rgba(255, 255, 255, 0.4);background-color: #7239EA">
-                                    <i class="fas fa-handshake text-white fs-2qx lh-0"></i>
-                                </div>
+                <div class="col-sm-6 col-xl-3">
+                    <a href="{{ route('my-tasks') }}" class="card card-flush h-100 hover-elevate-up text-decoration-none">
+                        <div class="card-body d-flex flex-column justify-content-between">
+                            <div class="d-flex align-items-center justify-content-between mb-3">
+                                <span class="text-gray-600 fw-semibold fs-6">Pending Workflows</span>
+                                <span class="symbol symbol-40px">
+                                    <span class="symbol-label bg-light-warning">
+                                        <i class="ki-duotone ki-time fs-2 text-warning"><span class="path1"></span><span class="path2"></span></i>
+                                    </span>
+                                </span>
                             </div>
-                            <div class="card-body d-flex align-items-end mb-3">
-                                <div class="d-flex align-items-center">
-                                    <span class="fs-4hx text-white fw-bold me-6">Workflow</span>
-                                </div>
-                            </div>
-                            <div class="card-footer"
-                                style="border-top: 1px solid rgba(255, 255, 255, 0.3);background: #dedcdc26;">
-                                <div class="fw-bold text-white py-2">
-                                    <span class="fs-1 d-block">{{ $workflow }}</span>
-                                    <span class="opacity-50">Awaiting decision</span>
-                                </div>
-                            </div>
-                        </div>
-                    </a>
-                </div> --}}
-
-                <div class="col-xl-4">
-                    <a href="#">
-                        <div class="card card-flush bgi-no-repeat bgi-size-contain bgi-position-x-end h-xl-100"
-                            style="background-color: #00cb1e;background-image:url('{{ asset('metronic_8.2.6/media/svg/shapes/wave-bg-purple.svg') }}')">
-                            <div class="card-header pt-5 mb-3">
-                                <div class="d-flex flex-center rounded-circle h-80px w-80px"
-                                    style="border: 1px dashed rgba(255, 255, 255, 0.4);background-color: #00cb1e">
-                                    <i class="fas fa-clock text-white fs-2qx lh-0"></i>
-                                </div>
-                            </div>
-                            <div class="card-body d-flex align-items-end mb-3">
-                                <div class="d-flex align-items-center">
-                                    <span class="fs-4hx text-white fw-bold me-6">{{ $retention }}</span>
-                                    <div class="fw-bold fs-6 text-white">
-                                        <span class="d-block">Retention</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="card-footer"
-                                style="border-top: 1px solid rgba(255, 255, 255, 0.3);background: rgba(0, 0, 0, 0.15);">
-                                <div class="fw-bold text-white py-2">
-                                    <span class="fs-1 d-block">{{ $retention }}</span>
-                                    <span class="opacity-50">documents with retention end in the next 30 days</span>
-                                </div>
+                            <div>
+                                <div class="fs-2hx fw-bold text-gray-900">{{ number_format($workflow ?? 0) }}</div>
+                                <div class="text-muted fs-7 mt-1">Open My Tasks &rarr;</div>
                             </div>
                         </div>
                     </a>
                 </div>
 
+                <div class="col-sm-6 col-xl-3">
+                    <a href="{{ route('my-tasks') }}" class="card card-flush h-100 hover-elevate-up text-decoration-none">
+                        <div class="card-body d-flex flex-column justify-content-between">
+                            <div class="d-flex align-items-center justify-content-between mb-3">
+                                <span class="text-gray-600 fw-semibold fs-6">Overdue Tasks</span>
+                                <span class="symbol symbol-40px">
+                                    <span class="symbol-label bg-light-danger">
+                                        <i class="ki-duotone ki-information-5 fs-2 text-danger"><span class="path1"></span><span class="path2"></span><span class="path3"></span></i>
+                                    </span>
+                                </span>
+                            </div>
+                            <div>
+                                <div class="fs-2hx fw-bold text-gray-900">{{ number_format($overdueTasks ?? 0) }}</div>
+                                <div class="text-muted fs-7 mt-1">Review overdue tasks &rarr;</div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+
+                <div class="col-sm-6 col-xl-3">
+                    <a href="{{ route('folder.index') }}" class="card card-flush h-100 hover-elevate-up text-decoration-none">
+                        <div class="card-body d-flex flex-column justify-content-between">
+                            <div class="d-flex align-items-center justify-content-between mb-3">
+                                <span class="text-gray-600 fw-semibold fs-6">Storage Used</span>
+                                <span class="symbol symbol-40px">
+                                    <span class="symbol-label bg-light-info">
+                                        <i class="ki-duotone ki-cloud-change fs-2 text-info"><span class="path1"></span><span class="path2"></span><span class="path3"></span></i>
+                                    </span>
+                                </span>
+                            </div>
+                            <div>
+                                <div class="fs-2hx fw-bold text-gray-900">{{ $totalStorage ?? '0 B' }}</div>
+                                <div class="text-muted fs-7 mt-1">Manage files &rarr;</div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
             </div>
 
-
-            <div class="row g-5 gx-xl-10 mb-5 mb-xl-10">
-
-                <div class="col-xl-4">
-                    <a href="#">
-                        <div class="card card-flush bgi-no-repeat bgi-size-contain bgi-position-x-end h-xl-100"
-                            style="background-color: #e39c04;background-image:url('{{ asset('metronic_8.2.6/media/svg/shapes/wave-bg-red.svg') }}')">
-                            <div class="card-header pt-5 mb-3">
-                                <div class="d-flex flex-center rounded-circle h-80px w-80px"
-                                    style="border: 1px dashed rgba(255, 255, 255, 0.4);background-color: #e39c04">
-                                    <i class="fas fa-warning text-white fs-2qx lh-0"></i>
-                                </div>
+            {{-- Secondary KPI Cards --}}
+            <div class="row g-5 g-xl-6 mb-6">
+                <div class="col-sm-6 col-xl-3">
+                    <a href="{{ route('account.access.overview') }}" class="card card-flush h-100 hover-elevate-up text-decoration-none">
+                        <div class="card-body py-5 d-flex align-items-center justify-content-between">
+                            <div>
+                                <div class="text-muted fw-semibold fs-7">Active Public Links</div>
+                                <div class="fs-2 fw-bold text-gray-900">{{ number_format($activePublicLinks ?? 0) }}</div>
                             </div>
-                            <div class="card-body d-flex align-items-end mb-3">
-                                <div class="d-flex align-items-center">
-                                    <span class="fs-4hx text-white fw-bold me-6">{{ $due_date }}</span>
-                                    <div class="fw-bold fs-6 text-white">
-                                        <span class="d-block">Due date</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="card-footer"
-                                style="border-top: 1px solid rgba(255, 255, 255, 0.3);background: rgba(0, 0, 0, 0.15);">
-                                <div class="fw-bold text-white py-2">
-                                    <span class="fs-1 d-block">{{ $due_date }}</span>
-                                    <span class="opacity-50">due or soon to be due documents</span>
-                                </div>
-                            </div>
+                            <span class="badge badge-light-primary">Manage &rarr;</span>
                         </div>
                     </a>
                 </div>
 
-                <div class="col-xl-4">
-                    <a href="#">
-                        <div class="card card-flush bgi-no-repeat bgi-size-contain bgi-position-x-end h-xl-100"
-                            style="background-color: #ee0000;background-image:url('{{ asset('metronic_8.2.6/media/svg/shapes/wave-bg-purple.svg') }}')">
-                            <div class="card-header pt-5 mb-3">
-                                <div class="d-flex flex-center rounded-circle h-80px w-80px"
-                                    style="border: 1px dashed rgba(255, 255, 255, 0.4);background-color: #ee0000">
-                                    <i class="fas fa-file text-white fs-2qx lh-0"></i>
-                                </div>
+                <div class="col-sm-6 col-xl-3">
+                    <a href="{{ route('search') }}" class="card card-flush h-100 hover-elevate-up text-decoration-none">
+                        <div class="card-body py-5 d-flex align-items-center justify-content-between">
+                            <div>
+                                <div class="text-muted fw-semibold fs-7">Retention (&lt; 30 days)</div>
+                                <div class="fs-2 fw-bold text-gray-900">{{ number_format($retention ?? 0) }}</div>
                             </div>
-                            <div class="card-body d-flex align-items-end mb-3">
-                                <div class="d-flex align-items-center">
-                                    <span class="fs-4hx text-white fw-bold me-6">{{ $all_files }}</span>
-                                    <div class="fw-bold fs-6 text-white">
-                                        <span class="d-block">All files</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="card-footer"
-                                style="border-top: 1px solid rgba(255, 255, 255, 0.3);background: rgba(0, 0, 0, 0.15);">
-                                <div class="fw-bold text-white py-2">
-                                    <span class="fs-1 d-block">{{ $all_files }}</span>
-                                    <span class="opacity-50">counted files</span>
-                                </div>
-                            </div>
+                            <span class="badge badge-light-warning">Review &rarr;</span>
                         </div>
+                    </a>
                 </div>
 
+                <div class="col-sm-6 col-xl-3">
+                    <a href="{{ route('search') }}" class="card card-flush h-100 hover-elevate-up text-decoration-none">
+                        <div class="card-body py-5 d-flex align-items-center justify-content-between">
+                            <div>
+                                <div class="text-muted fw-semibold fs-7">Due Soon (&lt; 30 days)</div>
+                                <div class="fs-2 fw-bold text-gray-900">{{ number_format($due_date ?? 0) }}</div>
+                            </div>
+                            <span class="badge badge-light-info">View &rarr;</span>
+                        </div>
+                    </a>
+                </div>
+
+                <div class="col-sm-6 col-xl-3">
+                    <a href="{{ route('audit-log') }}" class="card card-flush h-100 hover-elevate-up text-decoration-none">
+                        <div class="card-body py-5 d-flex align-items-center justify-content-between">
+                            <div>
+                                <div class="text-muted fw-semibold fs-7">Duplicated Files</div>
+                                <div class="fs-2 fw-bold text-gray-900">{{ number_format($duplicate ?? 0) }}</div>
+                            </div>
+                            <span class="badge badge-light-success">Audit &rarr;</span>
+                        </div>
+                    </a>
+                </div>
             </div>
+
+            {{-- Recent Activity --}}
+            <div class="card card-flush">
+                <div class="card-header pt-6 border-0">
+                    <h3 class="card-title fw-bold text-gray-900">Recent Activity</h3>
+                    @can('audit.view')
+                        <div class="card-toolbar">
+                            <a href="{{ route('audit-log') }}" class="btn btn-sm btn-light-primary">View All Logs</a>
+                        </div>
+                    @endcan
+                </div>
+                <div class="card-body pt-2">
+                    <div class="table-responsive">
+                        <table class="table align-middle table-row-dashed fs-6 gy-4 mb-0">
+                            <thead>
+                                <tr class="text-start text-muted fw-bold fs-7 text-uppercase gs-0">
+                                    <th class="min-w-150px">Time</th>
+                                    <th>Activity</th>
+                                    <th class="text-end min-w-100px">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody class="fw-semibold text-gray-700">
+                                @forelse ($recentActivities ?? [] as $act)
+                                    <tr>
+                                        <td class="text-muted fs-7">
+                                            {{ optional($act->created_at)->format('d M Y, H:i') }}
+                                        </td>
+                                        <td>{!! strip_tags((string) $act->activity) !!}</td>
+                                        <td class="text-end">
+                                            @if ($act->file_id)
+                                                <a href="{{ route('file.index', ['uuid' => $act->file_id]) }}"
+                                                    class="btn btn-sm btn-light">Open File</a>
+                                            @elseif ($act->folder_id)
+                                                <a href="{{ route('folder.index', ['uuid' => $act->folder_id]) }}"
+                                                    class="btn btn-sm btn-light">Open Folder</a>
+                                            @else
+                                                <span class="text-muted fs-8">-</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="3" class="text-center text-muted py-10">No recent activity yet.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
         </div>
     </div>
 </div>

@@ -13,54 +13,36 @@
                             <span class="path1"></span>
                             <span class="path2"></span>
                         </i>Filter</a>
-                    <div class="menu menu-sub menu-sub-dropdown w-250px w-md-300px" data-kt-menu="true"
+                    <div wire:ignore.self class="menu menu-sub menu-sub-dropdown w-250px w-md-300px" data-kt-menu="true"
                         id="kt_menu_6678170faa388">
                         <div class="px-7 py-5">
                             <div class="fs-5 text-gray-900 fw-bold">Filter Options</div>
                         </div>
                         <div class="separator border-gray-200"></div>
                         <div class="px-7 py-5">
-                            <div class="mb-10">
-                                <label class="form-label fw-semibold">Status:</label>
-                                <div>
-                                    <select class="form-select form-select-solid" multiple="multiple"
-                                        data-kt-select2="true" data-close-on-select="false"
-                                        data-placeholder="Select option" data-dropdown-parent="#kt_menu_6678170faa388"
-                                        data-allow-clear="true">
-                                        <option></option>
-                                        <option value="1">Approved</option>
-                                        <option value="2">Pending</option>
-                                        <option value="2">In Process</option>
-                                        <option value="2">Rejected</option>
-                                    </select>
-                                </div>
+                            <div class="mb-5">
+                                <label for="user_filter_query" class="form-label fw-semibold">Name / Email:</label>
+                                <input type="text" wire:model="filterQuery" id="user_filter_query"
+                                    class="form-control form-control-sm form-control-solid"
+                                    placeholder="Search user..." />
                             </div>
-                            <div class="mb-10">
-                                <label class="form-label fw-semibold">Member Type:</label>
-                                <div class="d-flex">
-                                    <label class="form-check form-check-sm form-check-custom form-check-solid me-5">
-                                        <input class="form-check-input" type="checkbox" value="1" />
-                                        <span class="form-check-label">Author</span>
-                                    </label>
-                                    <label class="form-check form-check-sm form-check-custom form-check-solid">
-                                        <input class="form-check-input" type="checkbox" value="2"
-                                            checked="checked" />
-                                        <span class="form-check-label">Customer</span>
-                                    </label>
-                                </div>
+                            <div class="mb-6">
+                                <label for="user_filter_role" class="form-label fw-semibold">Role:</label>
+                                <select wire:model="filterRole" id="user_filter_role"
+                                    class="form-select form-select-sm form-select-solid">
+                                    <option value="">All Roles</option>
+                                    <option value="admin">Admin</option>
+                                    <option value="manager">Manager</option>
+                                    <option value="contributor">Contributor</option>
+                                    <option value="viewer">Viewer</option>
+                                </select>
                             </div>
-                            <div class="mb-10">
-                                <label class="form-label fw-semibold">Notifications:</label>
-                                <div class="form-check form-switch form-switch-sm form-check-custom form-check-solid">
-                                    <input class="form-check-input" type="checkbox" value="" name="notifications"
-                                        checked="checked" />
-                                    <label class="form-check-label">Enabled</label>
-                                </div>
-                            </div>
-                            <div class="d-flex justify-content-end">
-                                <button type="reset" class="btn btn-sm btn-light btn-active-light-primary me-2"
+                            <div class="d-flex justify-content-end gap-2">
+                                <button type="button" wire:click="resetFilters"
+                                    class="btn btn-sm btn-light btn-active-light-primary"
                                     data-kt-menu-dismiss="true">Reset</button>
-                                <button type="submit" class="btn btn-sm btn-primary"
+                                <button type="button" wire:click="applyFilters"
+                                    class="btn btn-sm btn-primary"
                                     data-kt-menu-dismiss="true">Apply</button>
                             </div>
                         </div>

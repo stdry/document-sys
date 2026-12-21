@@ -23,11 +23,13 @@ class MyTasks extends Component
     public function loadTasks(): void
     {
         $user = Auth::user();
-        $base = WorkflowTask::with(['instance.file', 'instance.template'])
-            ->where(function ($q) use ($user) {
+        $base = WorkflowTask::with(['instance.file', 'instance.template']);
+        if (! $user->hasRole('admin')) {
+            $base->where(function ($q) use ($user) {
                 $q->where('assignee_id', $user->id)
                     ->orWhere('assignee_email', $user->email);
             });
+        }
 
         $this->pendingTasks = (clone $base)
             ->where('status', 'pending')
@@ -43,10 +45,14 @@ class MyTasks extends Component
     public function decide(string $taskId, string $decision): void
     {
         $user = Auth::user();
-        $task = WorkflowTask::where(function ($q) use ($user) {
-            $q->where('assignee_id', $user->id)
-                ->orWhere('assignee_email', $user->email);
-        })->where('status', 'pending')->findOrFail($taskId);
+        $query = WorkflowTask::where('status', 'pending');
+        if (! $user->hasRole('admin')) {
+            $query->where(function ($q) use ($user) {
+                $q->where('assignee_id', $user->id)
+                    ->orWhere('assignee_email', $user->email);
+            });
+        }
+        $task = $query->findOrFail($taskId);
 
         app(WorkflowService::class)->decideTask($task, $user, $decision, $this->comment ?: null);
         $this->comment = '';

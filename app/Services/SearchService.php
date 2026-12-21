@@ -89,27 +89,30 @@ class SearchService
             return;
         }
 
-        $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $query) . '%';
+        $like = '%' . mb_strtolower(str_replace(['%', '_'], ['\%', '\_'], $query)) . '%';
 
         $fileMatcher = function ($q) use ($like, $scope) {
             $q->where(function ($inner) use ($like, $scope) {
                 if (in_array($scope, ['all', 'file_name'], true)) {
-                    $inner->orWhere('name', 'like', $like)->orWhere('description', 'like', $like);
+                    $inner->orWhereRaw('LOWER(name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(description, \'\')) LIKE ?', [$like]);
                 }
                 if (in_array($scope, ['all', 'notes'], true)) {
-                    $inner->orWhere('description', 'like', $like);
+                    $inner->orWhereRaw('LOWER(COALESCE(description, \'\')) LIKE ?', [$like]);
                 }
                 if (in_array($scope, ['all', 'metadata'], true)) {
                     $inner->orWhereHas('metadatas', function ($m) use ($like) {
-                        $m->where('name', 'like', $like)->orWhere('value', 'like', $like);
+                        $m->whereRaw('LOWER(name) LIKE ?', [$like])
+                            ->orWhereRaw('LOWER(COALESCE(value, \'\')) LIKE ?', [$like]);
                     });
                 }
                 if ($scope === 'content' || $scope === 'ocr') {
-                    // Best-effort fallback: searchable name/description/metadata until OCR indexing exists.
-                    $inner->orWhere('name', 'like', $like)
-                        ->orWhere('description', 'like', $like)
+                    $inner->orWhereRaw('LOWER(name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(description, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(ocr_text, \'\')) LIKE ?', [$like])
                         ->orWhereHas('metadatas', function ($m) use ($like) {
-                            $m->where('name', 'like', $like)->orWhere('value', 'like', $like);
+                            $m->whereRaw('LOWER(name) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(value, \'\')) LIKE ?', [$like]);
                         });
                 }
             });
@@ -118,19 +121,16 @@ class SearchService
         $folderMatcher = function ($q) use ($like, $scope) {
             $q->where(function ($inner) use ($like, $scope) {
                 if (in_array($scope, ['all', 'folder_name'], true)) {
-                    $inner->orWhere('name', 'like', $like)->orWhere('description', 'like', $like);
+                    $inner->orWhereRaw('LOWER(name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(description, \'\')) LIKE ?', [$like]);
                 }
                 if ($scope === 'notes') {
-                    $inner->orWhere('description', 'like', $like);
+                    $inner->orWhereRaw('LOWER(COALESCE(description, \'\')) LIKE ?', [$like]);
                 }
-                if ($scope === 'metadata') {
+                if (in_array($scope, ['all', 'metadata'], true)) {
                     $inner->orWhereHas('metadatas', function ($m) use ($like) {
-                        $m->where('name', 'like', $like)->orWhere('value', 'like', $like);
-                    });
-                }
-                if ($scope === 'all') {
-                    $inner->orWhereHas('metadatas', function ($m) use ($like) {
-                        $m->where('name', 'like', $like)->orWhere('value', 'like', $like);
+                        $m->whereRaw('LOWER(name) LIKE ?', [$like])
+                            ->orWhereRaw('LOWER(COALESCE(value, \'\')) LIKE ?', [$like]);
                     });
                 }
             });

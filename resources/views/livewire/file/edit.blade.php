@@ -315,7 +315,7 @@
                                 </div>
                                 {{-- <div class="mb-10 fv-row">
                                     <label class="required form-label">Date</label>
-                                    <input type="date" name="barcode" class="form-control mb-2"/>
+                                    <x-date-picker name="barcode" class="mb-2" placeholder="Select date" />
                                     <div class="text-muted fs-7">Enter the product barcode number.</div>
                                 </div> --}}
 
@@ -323,13 +323,13 @@
                                     <div class="col-6">
 
                                         <label class="form-label">Date</label>
-                                        <input type="date" wire:model="date" class="form-control mb-2" />
+                                        <x-date-picker wire:model="date" class="mb-2" placeholder="Select date" />
                                     </div>
 
                                     <div class="col-6">
 
                                         <label class="form-label">Due Date</label>
-                                        <input type="date" wire:model="due_date" class="form-control mb-2" />
+                                        <x-date-picker wire:model="due_date" class="mb-2" placeholder="Select due date" />
                                     </div>
                                 </div>
 

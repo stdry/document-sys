@@ -43,6 +43,8 @@ class Index extends Component
     public string $viewMode = 'list';
     public string $sortBy = 'created_at';
     public string $sortDir = 'asc';
+    public string $filterStatus = '';
+    public string $filterType = '';
     public int $perPage = 25;
     public ?string $renameTargetId = null;
     public string $renameTargetType = 'file';
@@ -91,6 +93,11 @@ class Index extends Component
         $this->loadItems();
     }
 
+    public function updatedQuery(): void
+    {
+        $this->loadItems();
+    }
+
     public function loadItems(): void
     {
         $permissions = app(PermissionService::class);
@@ -100,18 +107,40 @@ class Index extends Component
         $sortCol = in_array($this->sortBy, $allowedSorts, true) ? $this->sortBy : 'created_at';
         $sortDir = $this->sortDir === 'desc' ? 'desc' : 'asc';
 
+        $searchTerm = mb_strtolower(trim((string) $this->query));
+
         $foldersQuery = Folder::where('parent_id', $this->uuid)->orderBy($sortCol, $sortDir);
+        if ($searchTerm !== '') {
+            $foldersQuery->whereRaw('LOWER(name) LIKE ?', ['%' . $searchTerm . '%']);
+        }
         $this->folders = $permissions->filterVisibleFolders($foldersQuery, $user)->get();
 
         $last = $this->folders->sortByDesc('updated_at')->first();
         $this->latestUpdate = 'Update on ' . Carbon::parse($last->updated_at ?? null)->format('F d, Y . H:i A');
 
         $filesQuery = File::with('attachment')->where('folder_id', $this->uuid)->orderBy($sortCol, $sortDir);
+        if ($searchTerm !== '') {
+            $filesQuery->whereRaw('LOWER(name) LIKE ?', ['%' . $searchTerm . '%']);
+        }
+        if ($this->filterStatus !== '') {
+            $filesQuery->where('status', $this->filterStatus);
+        }
+        if ($this->filterType !== '') {
+            $ext = strtolower($this->filterType);
+            $filesQuery->whereHas('attachment', fn ($aq) => $aq->where('file_type', $ext));
+        }
         $this->files = $permissions->filterVisibleFiles($filesQuery, $user)->get();
 
         $this->countSize = bytesToHuman($this->files->sum('attachment.file_size'));
         $this->countData = $this->folders->count() + $this->files->count();
         $this->limit = $this->countData ?: 0;
+    }
+
+    public function resetFilters(): void
+    {
+        $this->filterStatus = '';
+        $this->filterType = '';
+        $this->loadItems();
     }
 
     public function setViewMode(string $mode): void

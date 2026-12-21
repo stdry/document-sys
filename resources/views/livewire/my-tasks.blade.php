@@ -1,10 +1,10 @@
 <div class="d-flex flex-column flex-column-fluid">
     <div id="kt_app_toolbar" class="app-toolbar py-3 py-lg-6">
-        <div id="kt_app_toolbar_container" class="app-container container-xxl d-flex flex-stack">
+        <div id="kt_app_toolbar_container" class="app-container container-xxl d-flex flex-stack flex-wrap gap-3">
             <div class="page-title d-flex flex-column justify-content-center flex-wrap me-3">
                 <h1 class="page-heading text-gray-900 fw-bold fs-3 my-0">My Tasks</h1>
             </div>
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap gap-2 w-100 w-sm-auto">
                 <button wire:click="$set('tab', 'pending')"
                     class="btn btn-sm {{ $tab === 'pending' ? 'btn-primary' : 'btn-light' }}">
                     Pending ({{ count($pendingTasks) }})
@@ -30,6 +30,7 @@
                             <input type="text" wire:model="comment" class="form-control form-control-solid"
                                 placeholder="Optional comment for your decision..." />
                         </div>
+                        <div class="table-responsive">
                         <table class="table align-middle table-row-dashed fs-6 gy-4">
                             <thead>
                                 <tr class="text-start text-muted fw-bold fs-7 text-uppercase gs-0">
@@ -75,7 +76,9 @@
                                 @endforelse
                             </tbody>
                         </table>
+                        </div>
                     @else
+                        <div class="table-responsive">
                         <table class="table align-middle table-row-dashed fs-6 gy-4">
                             <thead>
                                 <tr class="text-start text-muted fw-bold fs-7 text-uppercase gs-0">
@@ -102,6 +105,7 @@
                                 @endforelse
                             </tbody>
                         </table>
+                        </div>
                     @endif
                 </div>
             </div>

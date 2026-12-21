@@ -1,7 +1,7 @@
-<div class="d-flex align-items-stretch" x-data @keydown.escape.window="$wire.set('q','')">
-    <div class="d-flex align-items-center position-relative">
-        <form wire:submit.prevent="goToSearch" class="d-flex align-items-center">
-            <div class="position-relative w-md-400px me-md-2">
+<div class="d-flex align-items-stretch w-100 w-lg-auto" x-data @keydown.escape.window="$wire.set('q','')">
+    <div class="d-flex align-items-center position-relative w-100">
+        <form wire:submit.prevent="goToSearch" class="d-flex align-items-center gap-2 w-100">
+            <div class="position-relative flex-grow-1 flex-lg-grow-0 w-100 w-lg-400px">
                 <i class="ki-duotone ki-magnifier fs-3 text-gray-500 position-absolute top-50 translate-middle ms-6">
                     <span class="path1"></span>
                     <span class="path2"></span>
@@ -44,9 +44,10 @@
                     </div>
                 @endif
             </div>
-            <div class="d-flex align-items-center">
-                <button type="submit" class="btn btn-primary me-5">Search</button>
-            </div>
+            <button type="submit" class="btn btn-primary d-none d-md-inline-flex">Search</button>
+            <button type="submit" class="btn btn-icon btn-primary d-inline-flex d-md-none" aria-label="Search">
+                <i class="ki-duotone ki-magnifier fs-3 text-white"><span class="path1"></span><span class="path2"></span></i>
+            </button>
         </form>
     </div>
 </div>
